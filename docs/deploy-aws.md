@@ -123,13 +123,24 @@ Implementados e testados localmente (build, migrations, seed e smoke test passan
 
 | Arquivo | O que faz |
 |---|---|
-| [`backend/Dockerfile`](../backend/Dockerfile) | `node:22-slim` em dois estágios. Gera o Prisma Client, builda e faz `npm prune --omit=dev`. Na subida roda `prisma migrate deploy` e depois `node dist/main`, como usuário `node`, com healthcheck em `/docs`. O CLI `prisma` foi movido para `dependencies` para sobreviver ao prune. |
+| [`backend/Dockerfile`](../backend/Dockerfile) | `node:22-alpine`, com dois alvos. **`runtime`** (padrão): só a API (`node dist/main`), sem o CLI do Prisma, como usuário `node`, com healthcheck em `/docs`; o `node_modules` passa por `npm prune --omit=dev --omit=optional --omit=peer` e por uma limpeza dos runtimes do Prisma que não usamos, source maps, `.d.ts` e markdown. **`migrate`**: só o CLI do Prisma (versão do lockfile) + `prisma/`, roda `prisma migrate deploy` e sai. |
 | [`frontend/Dockerfile`](../frontend/Dockerfile) | Build do Vite com `VITE_API_URL=/api` e imagem final `caddy:2-alpine` com o build em `/srv`. |
 | [`frontend/Caddyfile`](../frontend/Caddyfile) | Embutido na imagem do front. Faz proxy de `/api/*` para `api:3000` (tirando o prefixo), fallback de SPA para `index.html`, gzip/zstd e cache longo em `/assets/*`. |
-| [`deploy/docker-compose.prod.yml`](../deploy/docker-compose.prod.yml) | `db` (Postgres 16 alpine, sem porta exposta, ajustado para pouca RAM), `api` e `web`. Só a porta do `web` é publicada (`WEB_PORT`, padrão 80). Tem limites de memória e espera o banco/API ficarem saudáveis. |
-| [`deploy/.env.example`](../deploy/.env.example) | `DB_PASSWORD` (obrigatória), `WEB_PORT`, `API_IMAGE`/`WEB_IMAGE` (para usar imagens do GHCR no lugar do build local) e as opcionais da Rota do dia. |
+| [`deploy/docker-compose.prod.yml`](../deploy/docker-compose.prod.yml) | `db` (Postgres 16 alpine, sem porta exposta, ajustado para pouca RAM), `migrate` (roda uma vez e sai), `api` (sobe só depois do `migrate` terminar com sucesso; `init: true` para desligar limpo) e `web`. Só a porta do `web` é publicada (`WEB_PORT`, padrão 80). Tem limites de memória e espera o banco/API ficarem saudáveis. |
+| [`deploy/.env.example`](../deploy/.env.example) | `DB_PASSWORD` (obrigatória), `WEB_PORT`, `API_IMAGE`/`MIGRATE_IMAGE`/`WEB_IMAGE` (para usar imagens de um registro no lugar do build local) e as opcionais da Rota do dia. |
 
-Medido localmente com a stack rodando: cerca de 150 MB de RAM no total (db ~60, api ~70, web ~18), folgado para a `t3.micro`. A imagem da API tem ~820 MB (Debian + engines do Prisma); dá para enxugar depois.
+Medido localmente com a stack rodando: cerca de 140 MB de RAM no total (db ~60, api ~60, web ~23), folgado para a `t3.micro`.
+
+### Otimização da imagem da API (medida)
+
+| Passo | API | Ganho |
+|---|---|---|
+| Inicial (`node:22-slim`, CLI do Prisma dentro) | 818 MB | — |
+| Base `node:22-alpine` + `binaryTargets` musl do Prisma | 730 MB | −88 MB |
+| Migrations no alvo `migrate` (CLI do Prisma fora do runtime) | 498 MB | −232 MB |
+| Limpeza de runtimes do Prisma, source maps, `.d.ts` e markdown | **339 MB** | −159 MB |
+
+A imagem `migrate` tem 446 MB, mas reaproveita a camada base `node:22-alpine` da API. Agora o maior pedaço da API é a própria base (~257 MB, com npm e yarn). Apagar arquivos da base numa camada de cima não diminui a imagem, só os esconde; o próximo passo seria uma base menor (ex.: distroless).
 
 ## Uso
 
