@@ -23,10 +23,28 @@ services:
       retries: 20
     mem_limit: 256m
 
+  # Aplica as migrations uma vez e sai; a API só sobe depois que ele terminar com sucesso.
+  migrate:
+    image: ${MIGRATE_IMAGE:-madereira-migrate:local}
+    build:
+      context: ../backend
+      target: migrate
+    restart: "no"
+    environment:
+      DATABASE_URL: postgresql://madeireira:${DB_PASSWORD}@db:5432/madeireira?schema=public
+    depends_on:
+      db:
+        condition: service_healthy
+    mem_limit: 256m
+
   api:
     image: ${API_IMAGE:-madereira-api:local}
-    build: ../backend
+    build:
+      context: ../backend
+      target: runtime
     restart: unless-stopped
+    # Processo init (tini) como PID 1: repassa sinais e limpa processos órfãos; o `node` desliga limpo.
+    init: true
     env_file:
       # Opcionais da Rota do dia (DEPOSITO_*, OSRM_URL, NOMINATIM_URL...). Ver backend/.env.example.
       - path: .env
@@ -37,6 +55,8 @@ services:
     depends_on:
       db:
         condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
     mem_limit: 384m
 
   web:
