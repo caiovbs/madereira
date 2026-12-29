@@ -32,7 +32,7 @@ export function LoginPage() {
       <form className="panel login-card" onSubmit={enviar}>
         <div className="login-brand">
           <div className="brand-mark"><Layers3 size={19} /></div>
-          <div><h1>Madeira Norte</h1><p>Entre para continuar</p></div>
+          <div><h1>Madeireira</h1><p>Entre para continuar</p></div>
         </div>
         <div className="field">
           <label htmlFor="usuario">Usuário</label>
