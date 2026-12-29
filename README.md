@@ -92,3 +92,4 @@ No CI, a geocodificação e as rotas da Rota do dia usam um mock local ([`backen
 - [Protótipo navegável](docs/prototipo/index.html)
 - [Deploy na AWS (plano, free tier)](docs/deploy-aws.md)
 - [Otimização das imagens Docker](docs/otimizacao-imagens-docker.md)
+- [Concorrência: a race condition no estoque](docs/concorrencia.md)
