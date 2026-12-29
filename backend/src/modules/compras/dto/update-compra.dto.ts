@@ -2,6 +2,7 @@ import { ApiPropertyOptional } from '@nestjs/swagger';
 import { FormaPagamento } from '@prisma/client';
 import { Type } from 'class-transformer';
 import {
+  ArrayMinSize,
   IsArray,
   IsDateString,
   IsEnum,
@@ -14,7 +15,7 @@ import {
   Min,
   ValidateNested,
 } from 'class-validator';
-import { QUANTIDADE_MAXIMA } from '../../../common/constants';
+import { QUANTIDADE_MAXIMA, VALOR_MAXIMO } from '../../../common/constants';
 
 export class UpdateItemCompraDto {
   @ApiPropertyOptional()
@@ -30,6 +31,7 @@ export class UpdateItemCompraDto {
   @ApiPropertyOptional()
   @IsNumber()
   @IsPositive()
+  @Max(VALOR_MAXIMO)
   custoUnit: number;
 }
 
@@ -42,6 +44,7 @@ export class UpdateCompraDto {
   @ApiPropertyOptional({ type: [UpdateItemCompraDto], description: 'Substitui todos os itens.' })
   @IsOptional()
   @IsArray()
+  @ArrayMinSize(1)
   @ValidateNested({ each: true })
   @Type(() => UpdateItemCompraDto)
   itens?: UpdateItemCompraDto[];

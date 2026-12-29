@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { CompraStatus, Prisma } from '@prisma/client';
 import { BaseRepositoryPrisma } from '../../../common/classes';
 import type { PaginationParams } from '../../../common/types';
-import { getPaginationParamsToRepository } from '../../../common/utils';
+import { getPaginationParamsToRepository, validarValorMaximo } from '../../../common/utils';
 import { Compra } from '../models';
 import type { CreateCompraDto, UpdateCompraDto } from '../dto';
 
@@ -13,10 +13,16 @@ export interface GetComprasFilter {
 
 const INCLUDE_ITENS = { itens: true } as const;
 
+function calcularTotal(itens: CreateCompraDto['itens']): number {
+  const total = itens.reduce((sum, item) => sum + item.quantidade * item.custoUnit, 0);
+  validarValorMaximo(total);
+  return total;
+}
+
 @Injectable()
 export class CompraRepository extends BaseRepositoryPrisma(Compra, 'compra') {
   async create(input: CreateCompraDto): Promise<Compra> {
-    const total = input.itens.reduce((sum, item) => sum + item.quantidade * item.custoUnit, 0);
+    const total = calcularTotal(input.itens);
     const data = await this.delegate.create({
       data: {
         fornecedorId: input.fornecedorId ?? null,
@@ -45,7 +51,7 @@ export class CompraRepository extends BaseRepositoryPrisma(Compra, 'compra') {
     if (input.vencimento !== undefined) data.vencimento = new Date(input.vencimento);
 
     if (input.itens !== undefined) {
-      const total = input.itens.reduce((sum, item) => sum + item.quantidade * item.custoUnit, 0);
+      const total = calcularTotal(input.itens);
       data.total = total;
       data.itens = {
         deleteMany: {},

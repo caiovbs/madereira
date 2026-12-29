@@ -7,8 +7,10 @@ import {
   IsOptional,
   IsPositive,
   IsString,
+  Max,
   MaxLength,
 } from 'class-validator';
+import { VALOR_MAXIMO } from '../../../common/constants';
 
 export class CreateLancamentoAvulsoDto {
   @ApiProperty({ enum: LancSentido, enumName: 'LancSentido' })
@@ -28,6 +30,7 @@ export class CreateLancamentoAvulsoDto {
   @ApiProperty()
   @IsNumber()
   @IsPositive()
+  @Max(VALOR_MAXIMO)
   valor: number;
 
   @ApiPropertyOptional({ description: 'ISO date (YYYY-MM-DD).' })
