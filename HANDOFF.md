@@ -14,10 +14,10 @@ Resumo das sessões anteriores do Claude Code. A primeira rodou **na nuvem**, se
 
 App web de gestão de madeireira: estoque, vendas e orçamentos, compras, pátio (cortar e aparelhar), entregas (com a "Rota do dia" no mapa) e financeiro.
 
-- **Backend:** `backend/`, NestJS rodando sobre Fastify, com Prisma e PostgreSQL 16. Cada módulo de domínio segue `controllers/`, `dto/`, `use-cases/`, `services/`, `repositories/` e `models/`. O Swagger fica em `/docs`. Escuta em `0.0.0.0:${PORT:-3000}`.
+- **Backend:** `backend/`, NestJS rodando sobre Fastify, com Prisma e PostgreSQL 16. Cada módulo de domínio segue `controllers/`, `dto/`, `use-cases/`, `services/`, `repositories/` e `models/`. O Swagger fica em `/docs`. Escuta em `localhost:${PORT:-3000}` (`HOST=0.0.0.0` no container).
 - **Frontend:** `frontend/`, React 19 + Vite 8, TypeScript, React Router, TanStack Query, Tailwind v4 e shadcn/ui (estilo new-york). Ícones do lucide e lint com oxlint. A URL da API vem de `VITE_API_URL` (padrão `http://localhost:3000`). O tema fica em `frontend/src/index.css`: "madeira" é o claro e "vantablack" o escuro, ativado pela classe `.dark` via next-themes.
 - **Banco local:** `docker-compose.yml` na raiz, só com o Postgres (usuário, senha e banco são todos `madeireira`).
-- **Variáveis do backend:** ver `backend/.env.example`. Inclui `DATABASE_URL`, `PORT` e as variáveis opcionais `DEPOSITO_*`, `OSRM_URL` e `GEOCODE_CONTEXTO` para a Rota do dia.
+- **Variáveis do backend:** ver `backend/.env.example`. Inclui `DATABASE_URL`, `PORT`, `HOST`, o login e as variáveis opcionais `DEPOSITO_*`, `OSRM_URL` e `GEOCODE_CONTEXTO` para a Rota do dia.
 - **Scripts do backend:** `backend/scripts/` tem `seed.mjs`, `smoke.mjs` e `agendar-hoje.mjs`.
 - **Documentação:** `docs/` tem requisitos funcionais e não funcionais, modelo de dados, `design.md` (telas e decisões de UX), arquitetura, um protótipo e `deploy-aws.md`.
 - **Ciclo do MVP:** cadastrar → orçar/vender → baixar estoque → pátio → entregar → receber. Fechar uma venda é uma transação única que baixa o estoque, cria as tarefas do pátio, cria a entrega e lança no financeiro.
