@@ -140,7 +140,7 @@ Medido localmente com a stack rodando: cerca de 140 MB de RAM no total (db ~60, 
 | Migrations no alvo `migrate` (CLI do Prisma fora do runtime) | 498 MB | −232 MB |
 | Limpeza de runtimes do Prisma, source maps, `.d.ts` e markdown | **339 MB** | −159 MB |
 
-A imagem `migrate` tem 446 MB, mas reaproveita a camada base `node:22-alpine` da API. Agora o maior pedaço da API é a própria base (~257 MB, com npm e yarn). Apagar arquivos da base numa camada de cima não diminui a imagem, só os esconde; o próximo passo seria uma base menor (ex.: distroless).
+A imagem `migrate` tem 446 MB, mas reaproveita a camada base `node:22-alpine` da API. Agora o maior pedaço da API é a própria base (~178 MB descompactados). O porquê de cada passo, o que não funcionou e como medir estão em [Otimização das imagens Docker](otimizacao-imagens-docker.md).
 
 ## Uso
 
