@@ -5,6 +5,7 @@ import type { PaginationParams } from '../../../common/types';
 import { getPaginationParamsToRepository } from '../../../common/utils';
 import { Venda } from '../models';
 import type { CreateVendaDto, UpdateVendaDto } from '../dto';
+import { calcularTotal } from '../utils';
 
 export interface GetVendasFilter {
   status?: VendaStatus;
@@ -29,7 +30,7 @@ export class VendaRepository extends BaseRepositoryPrisma(Venda, 'venda') {
     const subtotal = itensComPreco.reduce((s, i) => s + i.subtotalLinha, 0);
     const frete = input.frete ?? 0;
     const desconto = input.desconto ?? 0;
-    const total = subtotal + frete - desconto;
+    const total = calcularTotal(subtotal, frete, desconto);
 
     const data = await this.delegate.create({
       data: {
@@ -56,6 +57,7 @@ export class VendaRepository extends BaseRepositoryPrisma(Venda, 'venda') {
     return this.format(data);
   }
 
+  /** Edita um orçamento. Devolve null se a venda já não for mais orçamento. */
   async update(
     id: string,
     input: UpdateVendaDto,
@@ -67,49 +69,41 @@ export class VendaRepository extends BaseRepositoryPrisma(Venda, 'venda') {
       aparelhar?: boolean;
       subtotalLinha: number;
     }>,
-  ): Promise<Venda> {
+  ): Promise<Venda | null> {
     const data: Prisma.VendaUpdateInput = {};
     if (input.clienteId !== undefined)
       data.cliente = input.clienteId ? { connect: { id: input.clienteId } } : { disconnect: true };
     if (input.obraRef !== undefined) data.obraRef = input.obraRef;
     if (input.tipoEntrega !== undefined) data.tipoEntrega = input.tipoEntrega;
 
-    if (itensComPreco !== undefined) {
-      const subtotal = itensComPreco.reduce((s, i) => s + i.subtotalLinha, 0);
-      // Quem não reenviou frete/desconto mantém os valores já gravados no orçamento.
-      const current = await this.delegate.findUnique({ where: { id } });
+    const result = await this.prismaService.$transaction(async tx => {
+      // Trava a linha: a venda não pode ser fechada, cancelada nem editada por outro no meio da edição.
+      await tx.$queryRaw`SELECT id FROM venda WHERE id = ${id}::uuid FOR UPDATE`;
+      const current = await tx.venda.findUnique({ where: { id } });
+      if (current?.status !== VendaStatus.orcamento) return null;
+
+      if (itensComPreco !== undefined) {
+        data.subtotal = itensComPreco.reduce((s, i) => s + i.subtotalLinha, 0);
+        data.itens = {
+          deleteMany: {},
+          create: itensComPreco.map(item => ({
+            produtoId: item.produtoId,
+            quantidade: item.quantidade,
+            precoUnit: item.precoUnit,
+            cortarParaM: item.cortarParaM ?? null,
+            aparelhar: item.aparelhar ?? false,
+            subtotalLinha: item.subtotalLinha,
+          })),
+        };
+      }
+      // Quem não reenviou itens, frete ou desconto mantém os valores já gravados no orçamento.
       const frete = input.frete ?? Number(current.frete);
       const desconto = input.desconto ?? Number(current.desconto);
-      data.subtotal = subtotal;
       data.frete = frete;
       data.desconto = desconto;
-      data.total = subtotal + frete - desconto;
-      data.itens = {
-        deleteMany: {},
-        create: itensComPreco.map(item => ({
-          produtoId: item.produtoId,
-          quantidade: item.quantidade,
-          precoUnit: item.precoUnit,
-          cortarParaM: item.cortarParaM ?? null,
-          aparelhar: item.aparelhar ?? false,
-          subtotalLinha: item.subtotalLinha,
-        })),
-      };
-    } else {
-      if (input.frete !== undefined || input.desconto !== undefined) {
-        const current = await this.delegate.findUnique({ where: { id } });
-        const frete = input.frete ?? Number(current.frete);
-        const desconto = input.desconto ?? Number(current.desconto);
-        data.frete = frete;
-        data.desconto = desconto;
-        data.total = Number(current.subtotal) + frete - desconto;
-      }
-    }
+      data.total = calcularTotal(Number(data.subtotal ?? current.subtotal), frete, desconto);
 
-    const result = await this.delegate.update({
-      where: { id },
-      data,
-      include: INCLUDE_ITENS,
+      return tx.venda.update({ where: { id }, data, include: INCLUDE_ITENS });
     });
     return this.format(result);
   }
@@ -135,13 +129,14 @@ export class VendaRepository extends BaseRepositoryPrisma(Venda, 'venda') {
     return this.formatMany(data);
   }
 
-  async cancelar(id: string): Promise<Venda> {
-    const data = await this.delegate.update({
-      where: { id },
-      data: { status: 'cancelada' },
-      include: INCLUDE_ITENS,
+  /** Cancela um orçamento. Devolve null se o status já tiver mudado. */
+  async cancelar(id: string): Promise<Venda | null> {
+    // O status vai no WHERE para checar e gravar numa operação só (fechar e cancelar ao mesmo tempo).
+    const { count } = await this.delegate.updateMany({
+      where: { id, status: VendaStatus.orcamento },
+      data: { status: VendaStatus.cancelada },
     });
-    return this.format(data);
+    return count ? this.getById(id) : null;
   }
 
   format(obj: any): Venda {

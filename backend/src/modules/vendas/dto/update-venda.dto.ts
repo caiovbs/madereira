@@ -11,9 +11,11 @@ import {
   IsPositive,
   IsString,
   IsUUID,
+  Max,
   Min,
   ValidateNested,
 } from 'class-validator';
+import { QUANTIDADE_MAXIMA } from '../../../common/constants';
 
 export class UpdateItemVendaDto {
   @ApiPropertyOptional()
@@ -23,6 +25,7 @@ export class UpdateItemVendaDto {
   @ApiPropertyOptional()
   @IsInt()
   @Min(1)
+  @Max(QUANTIDADE_MAXIMA)
   quantidade: number;
 
   @ApiPropertyOptional()

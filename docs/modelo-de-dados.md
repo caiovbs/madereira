@@ -243,12 +243,15 @@ erDiagram
 
 ```
 BEGIN
-  1. VALIDA estoque por item (SELECT ... FOR UPDATE no produto)
-        se qtd_atual < quantidade em qualquer item → ROLLBACK (bloqueia, RF-V10)
-  2. UPDATE venda SET status='fechada', data_venda, forma_pagamento, status_pagamento
+  1. UPDATE venda SET status='fechada', data_venda, forma_pagamento, status_pagamento
+        WHERE status='orcamento'
+        se nenhuma linha mudou → ROLLBACK (já fechada ou cancelada)
+        se não há itens ou o total é negativo → ROLLBACK
+  2. PARA CADA produto (soma das linhas, em ordem fixa de id):
+        UPDATE produto SET qtd_atual = qtd_atual - soma WHERE qtd_atual >= soma
+        se nenhuma linha mudou → ROLLBACK (bloqueia, RF-V10)
   3. PARA CADA item_venda:
         INSERT movimento_estoque (sentido='baixa', qtd, origem='venda', origem_id)
-        UPDATE produto SET qtd_atual = qtd_atual - quantidade
         SE cortar_para OU aparelhar: INSERT tarefa_patio (tipo='preparar', item_venda_id)
   4. SE retirada: INSERT tarefa_patio (tipo='separar', venda_id)
      SE entrega:  INSERT entrega (status='a_carregar', venda_id, endereço)
@@ -257,7 +260,7 @@ BEGIN
 COMMIT
 ```
 
-Regras: atomicidade total; `FOR UPDATE` previne venda concorrente da mesma peça; **orçamento não dispara nada** (RF-V9, só grava Venda+ItemVenda); **cancelar venda fechada** gera movimento inverso (estorno) + cancela lançamentos (fluxo a refinar depois).
+Regras: atomicidade total; as condições no `WHERE` dos UPDATEs fazem o banco checar e gravar numa operação só, o que previne fechar a mesma venda duas vezes e vender a mesma peça em vendas concorrentes; a ordem fixa dos produtos evita deadlock; orçamento pode ficar sem itens (rascunho), mas não fecha assim; desconto maior que subtotal + frete é recusado ao criar, editar e fechar; **orçamento não dispara nada** (RF-V9, só grava Venda+ItemVenda); **cancelar venda fechada** gera movimento inverso (estorno) + cancela lançamentos (fluxo a refinar depois).
 
 ---
 
@@ -310,7 +313,8 @@ erDiagram
 
 ```
 BEGIN
-  1. UPDATE compra SET status='recebida', data_recebida=now()
+  1. UPDATE compra SET status='recebida', data_recebida=now() WHERE status='pedido'
+        se nenhuma linha mudou → ROLLBACK (já recebida ou cancelada)
   2. PARA CADA item_compra:
         INSERT movimento_estoque (sentido='entrada', qtd, origem='compra', origem_id, custo_unit)
         UPDATE produto SET qtd_atual = qtd_atual + quantidade
@@ -365,6 +369,7 @@ Uma venda de retirada pode gerar **os dois** (separar + preparar de um item que 
 
 ### Regras
 - **Trava (RF-P5):** no nível da **venda** — entrega não vai pra "carregado" se `EXISTS tarefa_patio WHERE venda_id = X AND status='pendente'`. Item-level para *mostrar*, venda-level para *travar*.
+- **Trava na retirada:** sem Entrega para travar, a tarefa `separar` só pode ser concluída depois de todas as `preparar` da venda.
 - **Carregar NÃO é tarefa de pátio** — é status da Entrega (`a_carregar → carregado`). Pátio = só `preparar` e `separar`.
 - Checklist com **dois booleanos** (corte_concluido, aparelho_concluido); tarefa vira `concluida` quando todos os passos aplicáveis estão feitos (registra `concluida_em`).
 - `responsavel_id` (Funcionario) reservado para **v2** (produtividade); ausente no MVP.
