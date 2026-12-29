@@ -24,19 +24,19 @@ App web de gestão de madeireira: estoque, vendas e orçamentos, compras, pátio
 
 ### Situação atual (avaliada em 29/12/2026)
 
-- O `main` está no merge do PR #15.
-- PRs já mergeados: #2 (plano de deploy na AWS), #3 (`CLAUDE.md`), #4 (este handoff), #5 (`CLAUDE.local.md` no `.gitignore`), #6 (região do plano de deploy → `us-east-2`), #7 (status do README e handoff), #8 (CI), #9 (CI no README e handoff), #10 (requisito de custo da AWS), #11 (Dockerfiles e stack de produção), #12 (Node 24), #13 e #14 (integridade e limites em vendas e compras) e #15 (skill `verify`).
+- O `main` está no merge do PR #17.
+- PRs já mergeados: #2 (plano de deploy na AWS), #3 (`CLAUDE.md`), #4 (este handoff), #5 (`CLAUDE.local.md` no `.gitignore`), #6 (região do plano de deploy → `us-east-2`), #7 (status do README e handoff), #8 (CI), #9 (CI no README e handoff), #10 (requisito de custo da AWS), #11 (Dockerfiles e stack de produção), #12 (Node 24), #13 e #14 (integridade e limites em vendas e compras), #15 (skill `verify`) e #17 (CORS, erro 500, Postgres de dev e dependências).
 - O frontend já busca todos os dados na API; não há mock. A seção "Status" do README foi atualizada.
 - Existe um `tmp.js` não rastreado na raiz, do usuário; não mexer nele.
 - **Pendências conhecidas:**
   1. **Não existe login nem autenticação.** O backend não tem nenhum guard.
-  2. **Quase não há testes automatizados:** só o `backend/src/app.controller.spec.ts` gerado pelo Nest. As regras de venda, compra e concorrência só são cobertas pelo smoke test (`scripts/smoke.mjs`, pela API), não por teste unitário ou de integração no jest.
+  2. **Quase não há testes automatizados:** no jest, só o CORS, o filtro de erros e o `app.controller.spec.ts` gerado pelo Nest. As regras de venda, compra e concorrência só são cobertas pelo smoke test (`scripts/smoke.mjs`, pela API), não por teste unitário ou de integração no jest.
   3. **Lint do backend com 157 warnings:** as regras `no-unsafe-*` estão como warning (TODO no `eslint.config.mjs`) até os repositórios com delegates do Prisma serem tipados.
 
 ### CI (GitHub Actions, PR #8)
 
 - `.github/workflows/ci.yml`: roda em todo PR e em push no `main`, com três jobs.
-  - **Backend** (Node 24 + Postgres 16 como service): `npm ci`, `prisma generate`, `lint:check`, `typecheck`, jest, build, `prisma migrate deploy`, `prisma migrate diff --exit-code` (falha se o schema tiver mudança sem migration) e, num único passo, sobe o mock-geo e a API, roda `seed.mjs` e `smoke.mjs` (105 verificações).
+  - **Backend** (Node 24 + Postgres 16 como service): `npm ci`, `prisma generate`, `lint:check`, `typecheck`, jest, build, `prisma migrate deploy`, `prisma migrate diff --exit-code` (falha se o schema tiver mudança sem migration) e, num único passo, sobe o mock-geo e a API, roda `seed.mjs` e `smoke.mjs` (106 verificações).
   - **Frontend:** `npm ci`, oxlint e `npm run build`.
   - **Docker:** builda as imagens de produção, sem executá-las. Quem as executa é a skill `verify`, localmente.
 - **Sem serviços externos no CI:** `backend/scripts/mock-geo.mjs` imita Nominatim, Photon e OSRM na porta 3999 (respostas determinísticas). A API aponta para ele via `NOMINATIM_URL`, `PHOTON_URL` e `OSRM_URL`; sem essas variáveis, usa os serviços públicos.

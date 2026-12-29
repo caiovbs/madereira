@@ -18,7 +18,7 @@
 | Web | Vite na porta 5173 | Caddy, HTTP, única porta publicada (`WEB_PORT`, padrão 80) |
 | API | porta 3000, em todas as interfaces (`0.0.0.0`) | só pelo proxy `/api/*` |
 | Swagger (`/docs`) | aberto | alcançável por `/api/docs` |
-| Postgres | porta 5432 em todas as interfaces, com senha pública no repo | sem porta publicada |
+| Postgres | porta 5432 só em `127.0.0.1`, com senha pública no repo | sem porta publicada |
 
 A API também faz chamadas de saída: ver [Dados que saem](#dados-que-saem).
 
@@ -27,12 +27,12 @@ A API também faz chamadas de saída: ver [Dados que saem](#dados-que-saem).
 | # | Ameaça | Hoje | Situação |
 |---|---|---|---|
 | 1 | Alguém com acesso à rede lê ou altera qualquer dado | **Nenhuma autenticação:** não há guard, login nem sessão. O RNF-S1 prevê um login único | **Aberto**, a resolver antes do deploy (decisão 2) |
-| 2 | Uma página maliciosa aberta no navegador chama a API local | CORS sem restrição de origem (`main.ts` só define os métodos) e sem login: a página consegue ler e gravar | **Aberto** |
+| 2 | Uma página maliciosa aberta no navegador chama a API local | O CORS só libera as origens de `CORS_ORIGINS` (padrão `http://localhost:5173`; nenhuma na stack de produção), então outra origem não lê respostas nem envia JSON. Um formulário HTML simples ainda consegue gravar: a API aceita `application/x-www-form-urlencoded` e não confere a origem | Mitigado em parte |
 | 3 | Interceptação do tráfego | HTTP puro. O plano de deploy limita as portas 22 e 80 ao IP do usuário, o que reduz quem acessa, mas não cifra | Aceito por enquanto (decisão 3) |
-| 4 | Erro interno revela detalhes | Em erro 500, `AllExceptionsFilter` devolve `exception.message` em `errorMessage`, o que inclui mensagens do Prisma | **Aberto** |
-| 5 | Banco de dev acessado pela rede local | `docker-compose.yml` publica a 5432 em todas as interfaces, com usuário e senha `madeireira` | **Aberto** |
+| 4 | Erro interno revela detalhes | Em erro 500, `AllExceptionsFilter` devolve só uma mensagem genérica; o detalhe fica no log | Mitigado |
+| 5 | Banco de dev acessado pela rede local | `docker-compose.yml` publica a 5432 só em `127.0.0.1`. Containers criados antes disso precisam ser recriados | Mitigado |
 | 6 | Excesso de requisições, inclusive nos serviços gratuitos de mapas | Sem rate limit. Só o Nominatim tem intervalo mínimo entre chamadas | **Aberto** |
-| 7 | Dependência vulnerável | O CI não roda `npm audit`. Em 29/12/2026 havia alertas de severidade alta em dependências de produção do backend e do frontend; não foi avaliado se são exploráveis aqui | **Aberto** |
+| 7 | Dependência vulnerável | O CI não roda `npm audit`. Em 29/12/2026, `npm audit --omit=dev` dava 0 alertas no frontend e 10 no backend, que só saem com versão major (`@fastify/static` 10 e Prisma). Nenhum parece explorável aqui | Mitigado em parte |
 | 8 | SQL injection | Acesso pelo Prisma; os dois `$queryRaw` usam template parametrizado | Mitigado |
 | 9 | Entrada inválida ou campos extras | `ValidationPipe` global com `whitelist`; limites de valor nos DTOs | Mitigado |
 | 10 | XSS | React escapa o texto; não há `dangerouslySetInnerHTML`. Sem Content-Security-Policy | Mitigado em parte |
