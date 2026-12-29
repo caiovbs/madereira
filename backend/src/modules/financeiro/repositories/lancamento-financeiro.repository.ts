@@ -40,13 +40,14 @@ export class LancamentoFinanceiroRepository extends BaseRepositoryPrisma(
     );
   }
 
-  async realizar(id: string): Promise<LancamentoFinanceiro> {
-    return this.format(
-      await this.delegate.update({
-        where: { id },
-        data: { situacao: LancSituacao.realizado, dataRealizado: new Date() },
-      }),
-    );
+  /** Dá baixa num lançamento previsto. Devolve null se ele já estiver realizado. */
+  async realizar(id: string): Promise<LancamentoFinanceiro | null> {
+    // A situação vai no WHERE para checar e gravar numa operação só (dois cliques em "recebi").
+    const { count } = await this.delegate.updateMany({
+      where: { id, situacao: LancSituacao.previsto },
+      data: { situacao: LancSituacao.realizado, dataRealizado: new Date() },
+    });
+    return count ? this.getById(id) : null;
   }
 
   async getMany(
