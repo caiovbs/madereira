@@ -40,12 +40,17 @@ export class AllExceptionsFilter implements ExceptionFilter {
 
     const httpStatus = isExpectedError ? exception.getStatus() : HttpStatus.INTERNAL_SERVER_ERROR;
 
+    // O detalhe do erro inesperado (ex.: mensagem do Prisma) fica só no log acima.
+    const message = isExpectedError
+      ? exception.message
+      : 'Algo inesperado aconteceu. Tente novamente.';
+
     const responseBody: ErrorResponse = {
       status: false,
       statusCode: httpStatus,
       code: isExpectedError ? this.getExceptionCode(exception, httpStatus) : 'unknown',
-      message: isExpectedError ? exception.message : 'Algo inesperado aconteceu. Tente novamente.',
-      errorMessage: exception?.message,
+      message,
+      errorMessage: message,
     };
 
     if (isDomainError) {
