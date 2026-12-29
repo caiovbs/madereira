@@ -29,14 +29,14 @@ App web de gestão de madeireira: estoque, vendas e orçamentos, compras, pátio
 - O frontend já busca todos os dados na API; não há mock. A seção "Status" do README foi atualizada.
 - Existe um `tmp.js` não rastreado na raiz, do usuário; não mexer nele.
 - **Pendências conhecidas:**
-  1. **Não existe login nem autenticação.** O backend não tem nenhum guard.
-  2. **Quase não há testes automatizados:** no jest, só o CORS, o filtro de erros e o `app.controller.spec.ts` gerado pelo Nest. As regras de venda, compra e concorrência só são cobertas pelo smoke test (`scripts/smoke.mjs`, pela API), não por teste unitário ou de integração no jest.
+  1. **Login único, sem multiusuário** (RNF-S2 é v2). Detalhes em `docs/SECURITY.md`.
+  2. **Quase não há testes automatizados:** no jest, só o login, o CORS e o filtro de erros. As regras de venda, compra e concorrência só são cobertas pelo smoke test (`scripts/smoke.mjs`, pela API), não por teste unitário ou de integração no jest.
   3. **Lint do backend com 157 warnings:** as regras `no-unsafe-*` estão como warning (TODO no `eslint.config.mjs`) até os repositórios com delegates do Prisma serem tipados.
 
 ### CI (GitHub Actions, PR #8)
 
 - `.github/workflows/ci.yml`: roda em todo PR e em push no `main`, com três jobs.
-  - **Backend** (Node 24 + Postgres 16 como service): `npm ci`, `prisma generate`, `lint:check`, `typecheck`, jest, build, `prisma migrate deploy`, `prisma migrate diff --exit-code` (falha se o schema tiver mudança sem migration) e, num único passo, sobe o mock-geo e a API, roda `seed.mjs` e `smoke.mjs` (106 verificações).
+  - **Backend** (Node 24 + Postgres 16 como service): `npm ci`, `prisma generate`, `lint:check`, `typecheck`, jest, build, `prisma migrate deploy`, `prisma migrate diff --exit-code` (falha se o schema tiver mudança sem migration) e, num único passo, sobe o mock-geo e a API, roda `seed.mjs` e `smoke.mjs` (112 verificações).
   - **Frontend:** `npm ci`, oxlint e `npm run build`.
   - **Docker:** builda as imagens de produção, sem executá-las. Quem as executa é a skill `verify`, localmente.
 - **Sem serviços externos no CI:** `backend/scripts/mock-geo.mjs` imita Nominatim, Photon e OSRM na porta 3999 (respostas determinísticas). A API aponta para ele via `NOMINATIM_URL`, `PHOTON_URL` e `OSRM_URL`; sem essas variáveis, usa os serviços públicos.
@@ -114,13 +114,13 @@ Foi extraído do frontend e publicado como artifact no claude.ai: **https://clau
 
 - **Instância:** uma `t3.micro` com Ubuntu 24.04 e 20 GB de gp3, em **`us-east-2`**, criada via **Terraform** com state local.
 - **`user_data`:** cria 2 GB de swap (1 GB de RAM não aguenta o `npm ci`) e instala o Docker.
-- **Security group:** libera as portas 22 e 80 **só para o IP do usuário**. Fica sem domínio e sem HTTPS, aceito enquanto os dados forem fictícios; o login entra antes do deploy (`docs/SECURITY.md`).
+- **Security group:** libera as portas 22 e 80 **só para o IP do usuário**. Fica sem domínio e sem HTTPS, aceito enquanto os dados forem fictícios (`docs/SECURITY.md`).
 - **Alerta:** `aws_budgets_budget` de US$ 1/mês.
 - **Na VM, via Docker Compose (`deploy/docker-compose.prod.yml`):**
   - Postgres sem porta exposta;
   - API buildada pelo `backend/Dockerfile` (node:24.24.0-alpine com openssl); as migrations rodam antes, no serviço `migrate`;
   - `web`: Caddy servindo o build do front (feito com `VITE_API_URL=/api`) e fazendo proxy de `/api/*` → `api:3000`.
-- **Fluxo:** `terraform apply -var meu_ip=$(curl -s ifconfig.me)/32 -var email=...`, depois SSH, `git clone`, criar `.env` com `DB_PASSWORD` e rodar `docker compose ... up -d --build`. **Rodar `terraform destroy` ao terminar de estudar.**
+- **Fluxo:** `terraform apply -var meu_ip=$(curl -s ifconfig.me)/32 -var email=...`, depois SSH, `git clone`, criar `.env` com `DB_PASSWORD` e o login e rodar `docker compose ... up -d --build`. **Rodar `terraform destroy` ao terminar de estudar.**
 - **A fazer:**
   - instalar o Terraform (ainda não está na máquina);
   - conferir se o provider AWS do Terraform aceita as credenciais do `aws login` com o profile `madereira`;
@@ -137,5 +137,6 @@ Foi extraído do frontend e publicado como artifact no claude.ai: **https://clau
 2. Criar o `.claude/settings.json` com permissões: liberar lint e test, bloquear `prisma migrate reset` e a leitura do `.env`.
 3. Criar hooks: lint depois de cada edição e bloqueio de push no `main`.
 4. Criar a skill `/novo-modulo`, que gera um módulo Nest no padrão do projeto.
-5. Implementar autenticação e testes do fechamento de venda no jest (o CI já existe). Opcional: `commitlint` + `husky` e uma Action para validar o título dos PRs.
+5. Testes do fechamento de venda no jest. Opcional: `commitlint` + `husky` e uma Action para validar o título dos PRs.
 6. Tipar os repositórios do Prisma e voltar as regras `no-unsafe-*` para `error`.
+7. Trocar o Caddy pelo Nginx, como estudo: `proxy_pass`, `try_files` e cache, comparando tamanho da imagem, memória e configuração. Só o `frontend/Dockerfile` e o arquivo de configuração mudam; a API não depende do proxy, desde que ele tire o prefixo `/api` e repasse o cabeçalho `Authorization`. O Nginx não emite certificado HTTPS sozinho, como o Caddy faz.

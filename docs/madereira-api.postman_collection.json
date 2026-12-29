@@ -1,11 +1,15 @@
 {
   "info": {
     "name": "Madereira API",
-    "description": "Collection completa da API de gestão de madeireira.\n\n## Como usar\n1. Importe este arquivo no Postman\n2. A variável `baseUrl` já está configurada para `http://localhost:3000`\n3. Execute o **Fluxo Completo** de cima para baixo — cada request salva automaticamente os IDs necessários para os próximos\n4. Para testar módulos isolados, use as pastas individuais e preencha manualmente as variáveis de ID\n\n## Variáveis da collection\n- `baseUrl` — URL base da API\n- `tipoMadeiraId`, `produtoId`, `fornecedorId`, `clienteId`, `funcionarioId`, `caminhaoId` — IDs de cadastros\n- `compraId`, `vendaId`, `tarefaId`, `entregaId`, `lancamentoId` — IDs das operações",
+    "description": "Collection completa da API de gestão de madeireira.\n\n## Como usar\n1. Importe este arquivo no Postman\n2. A variável `baseUrl` já está configurada para `http://localhost:3000`\n3. Execute **🔐 Autenticação → Entrar**: o token é salvo e usado em todos os requests (vale 8 horas)\n4. Execute o **Fluxo Completo** de cima para baixo — cada request salva automaticamente os IDs necessários para os próximos\n5. Para testar módulos isolados, use as pastas individuais e preencha manualmente as variáveis de ID\n\n## Variáveis da collection\n- `baseUrl` — URL base da API\n- `usuario`, `senha` — login de desenvolvimento do `.env.example`\n- `token` — preenchido pelo request Entrar\n- `tipoMadeiraId`, `produtoId`, `fornecedorId`, `clienteId`, `funcionarioId`, `caminhaoId` — IDs de cadastros\n- `compraId`, `vendaId`, `tarefaId`, `entregaId`, `lancamentoId` — IDs das operações",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
+  "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{token}}", "type": "string" }] },
   "variable": [
     { "key": "baseUrl", "value": "http://localhost:3000", "type": "string" },
+    { "key": "usuario", "value": "admin", "type": "string" },
+    { "key": "senha", "value": "madeireira", "type": "string" },
+    { "key": "token", "value": "", "type": "string" },
     { "key": "tipoMadeiraId", "value": "", "type": "string" },
     { "key": "produtoId", "value": "", "type": "string" },
     { "key": "fornecedorId", "value": "", "type": "string" },
@@ -19,6 +23,22 @@
     { "key": "lancamentoId", "value": "", "type": "string" }
   ],
   "item": [
+    {
+      "name": "🔐 Autenticação",
+      "item": [
+        {
+          "name": "Entrar",
+          "event": [{ "listen": "test", "script": { "exec": ["const d = pm.response.json().data;", "pm.collectionVariables.set('token', d.token);", "pm.test('Status 200', () => pm.response.to.have.status(200));"] } }],
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "url": "{{baseUrl}}/auth/login",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"usuario\": \"{{usuario}}\",\n  \"senha\": \"{{senha}}\"\n}" }
+          }
+        }
+      ]
+    },
     {
       "name": "🔁 Fluxo Completo",
       "description": "Execute os requests nesta ordem. Cada um salva o ID gerado automaticamente como variável da collection.",

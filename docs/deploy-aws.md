@@ -123,11 +123,11 @@ Implementados e testados localmente (build, migrations, seed e smoke test passan
 
 | Arquivo | O que faz |
 |---|---|
-| [`backend/Dockerfile`](../backend/Dockerfile) | `node:24.24.0-alpine`, com dois alvos. **`runtime`** (padrão): só a API (`node dist/main`), sem o CLI do Prisma, como usuário `node`, com healthcheck em `/docs`; o `node_modules` passa por `npm prune --omit=dev --omit=optional --omit=peer` e por uma limpeza dos runtimes do Prisma que não usamos, source maps, `.d.ts` e markdown. **`migrate`**: só o CLI do Prisma (versão do lockfile) + `prisma/`, roda `prisma migrate deploy` e sai. |
+| [`backend/Dockerfile`](../backend/Dockerfile) | `node:24.24.0-alpine`, com dois alvos. **`runtime`** (padrão): só a API (`node dist/main`), sem o CLI do Prisma, como usuário `node`, com healthcheck em `/health`; o `node_modules` passa por `npm prune --omit=dev --omit=optional --omit=peer` e por uma limpeza dos runtimes do Prisma que não usamos, source maps, `.d.ts` e markdown. **`migrate`**: só o CLI do Prisma (versão do lockfile) + `prisma/`, roda `prisma migrate deploy` e sai. |
 | [`frontend/Dockerfile`](../frontend/Dockerfile) | Build do Vite com `VITE_API_URL=/api` e imagem final `caddy:2-alpine` com o build em `/srv`. |
 | [`frontend/Caddyfile`](../frontend/Caddyfile) | Embutido na imagem do front. Faz proxy de `/api/*` para `api:3000` (tirando o prefixo), fallback de SPA para `index.html`, gzip/zstd e cache longo em `/assets/*`. |
 | [`deploy/docker-compose.prod.yml`](../deploy/docker-compose.prod.yml) | `db` (Postgres 16 alpine, sem porta exposta, ajustado para pouca RAM), `migrate` (roda uma vez e sai), `api` (sobe só depois do `migrate` terminar com sucesso; `init: true` para desligar limpo) e `web`. Só a porta do `web` é publicada (`WEB_PORT`, padrão 80). Tem limites de memória e espera o banco/API ficarem saudáveis. |
-| [`deploy/.env.example`](../deploy/.env.example) | `DB_PASSWORD` (obrigatória), `WEB_PORT`, `API_IMAGE`/`MIGRATE_IMAGE`/`WEB_IMAGE` (para usar imagens de um registro no lugar do build local) e as opcionais da Rota do dia. |
+| [`deploy/.env.example`](../deploy/.env.example) | `DB_PASSWORD` e o login (`AUTH_USER`, `AUTH_PASSWORD_HASH`, `JWT_SECRET`), obrigatórios, `WEB_PORT`, `API_IMAGE`/`MIGRATE_IMAGE`/`WEB_IMAGE` (para usar imagens de um registro no lugar do build local) e as opcionais da Rota do dia. |
 
 Medido localmente com a stack rodando: cerca de 140 MB de RAM no total (db ~60, api ~60, web ~23), folgado para a `t3.micro`.
 
@@ -153,6 +153,9 @@ terraform apply -var meu_ip=$(curl -s ifconfig.me)/32 -var email=voce@exemplo.co
 ssh ubuntu@<ip>
 git clone https://github.com/caiovbs/madereira && cd madereira/deploy
 cp .env.example .env && sed -i "s/^DB_PASSWORD=.*/DB_PASSWORD=$(openssl rand -hex 16)/" .env
+# gera as três linhas do login (pede a senha); cole-as no .env, no lugar das vazias
+docker run --rm -it -v "$PWD/../backend/scripts:/s:ro" node:24.24.0-alpine node /s/gerar-login.mjs meu-usuario
+nano .env
 docker compose -f docker-compose.prod.yml up -d --build   # 1ª vez demora (swap)
 
 # Terminou de estudar:
@@ -169,9 +172,8 @@ terraform destroy
 
 ## Próximos passos
 
-1. Implementar o login (RNF-S1), decidido como pré-requisito do deploy.
-2. Criar de fato `infra/` (Terraform). Os Dockerfiles e o `deploy/` já existem.
-3. Opcional: GitHub Actions buildando as imagens (evita build na `t3.micro`) e fazendo o deploy por SSH.
+1. Criar de fato `infra/` (Terraform). Os Dockerfiles e o `deploy/` já existem.
+2. Opcional: GitHub Actions buildando as imagens (evita build na `t3.micro`) e fazendo o deploy por SSH.
 
 ## Fontes
 
