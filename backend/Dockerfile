@@ -4,7 +4,10 @@
 #   migrate: roda `prisma migrate deploy` uma vez e sai (serviço `migrate` no Compose).
 #     docker build --target migrate -t madereira-migrate ./backend
 
-FROM node:22-alpine AS build
+# Versão exata do Node (a mesma do .nvmrc): a versão só muda com um commit.
+ARG NODE_VERSION=24.24.0
+
+FROM node:${NODE_VERSION}-alpine AS build
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci
@@ -28,7 +31,7 @@ RUN cd node_modules \
   && find . -type f \( -name '*.map' -o -name '*.d.ts' -o -name '*.d.mts' -o -name '*.d.cts' -o -name '*.md' \) -delete
 
 # Só o CLI do Prisma (na versão do lockfile) + schema e migrations.
-FROM node:22-alpine AS migrate
+FROM node:${NODE_VERSION}-alpine AS migrate
 RUN apk add --no-cache openssl
 WORKDIR /app
 COPY package-lock.json /tmp/package-lock.json
@@ -41,7 +44,7 @@ COPY prisma ./prisma
 USER node
 CMD ["./node_modules/.bin/prisma", "migrate", "deploy"]
 
-FROM node:22-alpine AS runtime
+FROM node:${NODE_VERSION}-alpine AS runtime
 # openssl: exigido pela engine do Prisma (linux-musl-openssl-3.0.x).
 # (Apagar npm/yarn aqui não adianta: eles estão numa camada da imagem base, e apagar numa camada
 # de cima só esconde os arquivos, sem diminuir a imagem.)

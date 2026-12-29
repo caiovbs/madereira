@@ -1,7 +1,10 @@
 # Front (React + Vite) servido pelo Caddy, que também faz proxy de /api/* para a API.
 # Build: docker build -t madereira-web ./frontend
 
-FROM node:22-slim AS build
+# Versão exata do Node: a mesma do .nvmrc.
+ARG NODE_VERSION=24.24.0
+
+FROM node:${NODE_VERSION}-slim AS build
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci

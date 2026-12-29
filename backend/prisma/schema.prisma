@@ -3,7 +3,7 @@
 
 generator client {
   provider      = "prisma-client-js"
-  // native: máquina de quem roda o generate; linux-musl: imagem Docker (node:22-alpine).
+  // native: máquina de quem roda o generate; linux-musl: imagem Docker (node:24-alpine).
   binaryTargets = ["native", "linux-musl-openssl-3.0.x"]
 }
 
