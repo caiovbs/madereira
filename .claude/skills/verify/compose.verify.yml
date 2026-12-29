@@ -1,0 +1,16 @@
+# Complemento do deploy/docker-compose.prod.yml, usado só pela skill verify.
+# Caminhos relativos partem de deploy/, a pasta do primeiro arquivo -f.
+services:
+  mock-geo:
+    image: node:24.24.0-alpine # a mesma versão do .nvmrc
+    command: ["node", "/scripts/mock-geo.mjs"]
+    volumes:
+      - ../backend/scripts:/scripts:ro
+  api:
+    environment:
+      NOMINATIM_URL: http://mock-geo:3999
+      PHOTON_URL: http://mock-geo:3999
+      OSRM_URL: http://mock-geo:3999
+    depends_on:
+      mock-geo:
+        condition: service_started
