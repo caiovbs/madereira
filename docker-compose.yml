@@ -8,7 +8,8 @@ services:
       POSTGRES_PASSWORD: madeireira
       POSTGRES_DB: madeireira
     ports:
-      - "5432:5432"
+      # Só nesta máquina: a senha é pública no repositório.
+      - "127.0.0.1:5432:5432"
     volumes:
       - madeireira_pgdata:/var/lib/postgresql/data
 

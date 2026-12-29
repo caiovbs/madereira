@@ -1,7 +1,7 @@
 // Teste de integração via HTTP (API + banco rodando): node scripts/smoke.mjs
 // Usa um tipo/produto próprio ("ZZ Teste") para não mexer nos dados reais.
 // Como a API não tem DELETE, as vendas/compras de teste ficam no histórico.
-import { get, post, patch, call, must, isoDay } from './lib.mjs';
+import { API, get, post, patch, call, must, isoDay } from './lib.mjs';
 
 let falhas = 0;
 let total = 0;
@@ -34,6 +34,11 @@ await rejeita('cliente sem nome é recusado', post('/clientes', { telefone: '1' 
 await rejeita('venda com quantidade 0 é recusada', post('/vendas', { itens: [{ produtoId: p.id, quantidade: 0 }] }), 400);
 await rejeita('GET de id inexistente dá 404', get('/produtos/00000000-0000-4000-8000-000000000000'), 404);
 await rejeita('tipo duplicado é recusado', post('/tipos-madeira', { nome: 'ZZ Teste' }), 409);
+
+console.log('CORS');
+const outraOrigem = await fetch(`${API}/produtos`, { headers: { Origin: 'http://malicioso.example' } });
+check('outra origem não é liberada', outraOrigem.ok && !outraOrigem.headers.has('access-control-allow-origin'),
+  `(recebido ${outraOrigem.status}: ${outraOrigem.headers.get('access-control-allow-origin')})`);
 
 console.log('Compra → estoque, custo e a pagar');
 const compra = await must(post('/compras', { itens: [{ produtoId: p.id, quantidade: 100, custoUnit: 12 }] }), 'compra');
