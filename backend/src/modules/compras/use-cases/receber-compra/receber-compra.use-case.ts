@@ -29,11 +29,8 @@ export class ReceberCompraUseCase implements IUseCase<ReceberCompraInput, Compra
   ) {}
 
   async execute({ id, data }: ReceberCompraInput): Promise<Compra> {
-    const compra = await this.compraRepository.getById(id);
-    if (!compra) throw new ObjectNotFoundError({ objectType: 'Compra', field: 'id' });
-    if (compra.status !== CompraStatus.pedido) {
-      throw new BusinessRuleError('Compra já foi recebida ou cancelada.');
-    }
+    const existente = await this.compraRepository.getById(id);
+    if (!existente) throw new ObjectNotFoundError({ objectType: 'Compra', field: 'id' });
     if (data.formaPagamento === FormaPagamento.prazo && !data.vencimento) {
       throw new BusinessRuleError('Vencimento é obrigatório quando forma de pagamento é prazo.');
     }
@@ -47,6 +44,26 @@ export class ReceberCompraUseCase implements IUseCase<ReceberCompraInput, Compra
     const agora = new Date();
 
     await this.prismaService.$transaction(async tx => {
+      // Troca o status antes de tudo, com o status atual no WHERE: de várias requisições
+      // simultâneas só uma encontra a compra em pedido; as outras esperam a trava e recebem 422.
+      const { count } = await tx.compra.updateMany({
+        where: { id, status: CompraStatus.pedido },
+        data: {
+          status: CompraStatus.recebida,
+          dataRecebida: agora,
+          formaPagamento: data.formaPagamento,
+          statusPagamento,
+          vencimento: data.vencimento ? new Date(data.vencimento) : null,
+        },
+      });
+      if (count === 0) throw new BusinessRuleError('Compra já foi recebida ou cancelada.');
+
+      // Lida depois da trava, para valer a última edição do pedido. A ordem fixa dos produtos
+      // evita deadlock com outras compras e vendas dos mesmos produtos.
+      const compra = await tx.compra.findUniqueOrThrow({
+        where: { id },
+        include: { itens: { orderBy: { produtoId: 'asc' } } },
+      });
       for (const item of compra.itens) {
         await tx.movimentoEstoque.create({
           data: {
@@ -79,19 +96,8 @@ export class ReceberCompraUseCase implements IUseCase<ReceberCompraInput, Compra
           dataRealizado: situacao === LancSituacao.realizado ? agora : null,
         },
       });
-
-      await tx.compra.update({
-        where: { id: compra.id },
-        data: {
-          status: CompraStatus.recebida,
-          dataRecebida: agora,
-          formaPagamento: data.formaPagamento,
-          statusPagamento,
-          vencimento: data.vencimento ? new Date(data.vencimento) : null,
-        },
-      });
     });
 
-    return this.compraRepository.getById(compra.id) as Promise<Compra>;
+    return this.compraRepository.getById(id) as Promise<Compra>;
   }
 }
