@@ -4,6 +4,9 @@
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 
+# O login de desenvolvimento do .env.example, que é também o padrão dos scripts.
+set -a; eval "$(grep -E '^(AUTH_|JWT_)' backend/.env.example | tr -d '\r')"; set +a
+unset API_USER API_PASSWORD
 export DB_PASSWORD=verify-only WEB_PORT=8088
 export API_IMAGE=madereira-api:verify MIGRATE_IMAGE=madereira-migrate:verify WEB_IMAGE=madereira-web:verify
 WEB=http://localhost:$WEB_PORT
@@ -21,7 +24,8 @@ case "${1:-}" in
     export API_URL=$WEB/api
     node backend/scripts/seed.mjs
     node backend/scripts/smoke.mjs
-    echo "Stack no ar em $WEB. Ao terminar: full.sh down"
+    if curl -sf -o /dev/null "$API_URL/docs"; then echo "FALHA: Swagger aberto em produção"; exit 1; fi
+    echo "Stack no ar em $WEB. Login: admin / madeireira. Ao terminar: full.sh down"
     ;;
   logs) dc logs --tail 100 ;;
   down) dc down -v ;; # apaga só o volume de madereira-verify

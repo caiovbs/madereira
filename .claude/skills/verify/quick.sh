@@ -8,6 +8,9 @@ LOGS=$(mktemp -d)
 PIDS=()
 # 127.0.0.1, e não localhost: no Windows, cada conexão nova por localhost leva ~2 s.
 export DATABASE_URL="postgresql://madeireira:madeireira@127.0.0.1:55432/madeireira?schema=public"
+# O login de desenvolvimento do .env.example, que é também o padrão dos scripts.
+set -a; eval "$(grep -E '^(AUTH_|JWT_)' backend/.env.example | tr -d '\r')"; set +a
+unset API_USER API_PASSWORD
 export PORT=3100 API_URL=http://localhost:3100 MOCK_GEO_PORT=3998
 export NOMINATIM_URL=http://localhost:3998 PHOTON_URL=http://localhost:3998 OSRM_URL=http://localhost:3998
 
@@ -61,7 +64,7 @@ PIDS+=($!)
 node dist/main >"$LOGS/api.log" 2>&1 &
 PIDS+=($!)
 for i in $(seq 1 30); do
-  curl -sf -o /dev/null "$API_URL/docs" && break
+  curl -sf -o /dev/null "$API_URL/health" && break
   [ "$i" -lt 30 ] || { echo "API não subiu"; exit 1; }
   sleep 1
 done
