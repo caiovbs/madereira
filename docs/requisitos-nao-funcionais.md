@@ -9,7 +9,7 @@
 
 - **RNF-P1** — Front-end **web em React**, com uso primário em **desktop/PC** (o trabalho é pesado em escritório: venda, estoque, compra, financeiro — teclado + tela grande).
 - **RNF-P2** — Layout **responsivo** (atende tablet/navegador no pátio se necessário), mas **não é app mobile** no MVP. App mobile nativo (React Native) para motorista/cliente = **fase 2**, consumindo a mesma API.
-- **RNF-P3** — Back-end **Node.js + TypeScript + NestJS**; banco **PostgreSQL**; empacotamento **Docker**; CI/CD **Harness**.
+- **RNF-P3** — Back-end **Node.js + TypeScript + NestJS**; banco **PostgreSQL**; empacotamento **Docker**; CI no **GitHub Actions** (CD ainda não existe).
 
 ## 2. Conectividade
 
@@ -19,7 +19,7 @@
 
 - **RNF-A1** — **MVP roda localmente** (na máquina do desenvolvedor, via Docker — localhost). **Deploy na nuvem adiado** (decisão de não estudar infra agora; não bloqueia a construção).
 - **RNF-A2** — **Alvo futuro de deploy: AWS** (EC2/ECS, Secrets Manager para credenciais, S3 para arquivos). Como tudo é **Docker**, o que roda local sobe para o ECS sem reescrever — adiar não gera retrabalho.
-- **RNF-A3** — Quando publicado, **HTTPS obrigatório** (trafega dado financeiro pela internet) e segredos no **Secrets Manager**. Localmente, `.env`.
+- **RNF-A3** — Quando publicado, **HTTPS obrigatório** (trafega dado financeiro pela internet) e segredos no **Secrets Manager**. Localmente, `.env`. **Exceção aceita:** HTTP enquanto o acesso for só pelo IP do usuário e os dados forem fictícios ([SECURITY.md](SECURITY.md#decisões)).
 - **RNF-A4** — Acesso de qualquer lugar (PC da loja + casa) passa a valer **só após o deploy na nuvem**; durante o desenvolvimento é local.
 
 ## 4. Usuários e segurança

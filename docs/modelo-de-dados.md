@@ -253,8 +253,8 @@ BEGIN
   3. PARA CADA item_venda:
         INSERT movimento_estoque (sentido='baixa', qtd, origem='venda', origem_id)
         SE cortar_para OU aparelhar: INSERT tarefa_patio (tipo='preparar', item_venda_id)
-  4. SE retirada: INSERT tarefa_patio (tipo='separar', venda_id)
-     SE entrega:  INSERT entrega (status='a_carregar', venda_id, endereço)
+  4. INSERT tarefa_patio (tipo='separar', venda_id)   -- toda venda
+     SE entrega: INSERT entrega (status='a_carregar', venda_id, endereço)
   5. INSERT lancamento_financeiro (sentido='entrada', origem='venda', valor=total,
         situacao = pago ? 'realizado' : 'previsto', vencimento se a_receber)
 COMMIT
@@ -363,9 +363,9 @@ A tarefa **não duplica a instrução** — o "o que fazer" (`cortar_para_m`, `a
 | Tipo | Nasce quando | Aponta pra | Checklist |
 |---|---|---|---|
 | `preparar` | item com corte e/ou aparelhar | um ItemVenda | passos aplicáveis (corte/aparelho) |
-| `separar` | venda de retirada | a Venda (item nulo) | sem passos, só concluir |
+| `separar` | toda venda (retirada ou entrega) | a Venda (item nulo) | sem passos, só concluir |
 
-Uma venda de retirada pode gerar **os dois** (separar + preparar de um item que precisa corte) — coberto naturalmente (preparar nasce por item, separar por venda).
+Uma venda pode gerar **os dois** (separar + preparar de um item que precisa corte) — coberto naturalmente (preparar nasce por item, separar por venda).
 
 ### Regras
 - **Trava (RF-P5):** no nível da **venda** — entrega não vai pra "carregado" se `EXISTS tarefa_patio WHERE venda_id = X AND status='pendente'`. Item-level para *mostrar*, venda-level para *travar*.
