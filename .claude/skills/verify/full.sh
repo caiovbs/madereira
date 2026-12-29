@@ -4,8 +4,8 @@
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 
-# O login de desenvolvimento do .env.example, que é também o padrão dos scripts.
-set -a; eval "$(grep -E '^(AUTH_|JWT_)' backend/.env.example | tr -d '\r')"; set +a
+# Mesmo usuário e senha dos scripts, com hash e segredo novos: a API recusa os do .env.example em produção.
+set -a; eval "$(echo madeireira | node backend/scripts/gerar-login.mjs admin)"; set +a
 unset API_USER API_PASSWORD
 export DB_PASSWORD=verify-only WEB_PORT=8088
 export API_IMAGE=madereira-api:verify MIGRATE_IMAGE=madereira-migrate:verify WEB_IMAGE=madereira-web:verify

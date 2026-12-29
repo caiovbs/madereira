@@ -32,8 +32,8 @@ async function bootstrap() {
   const comSwagger = process.env.NODE_ENV !== 'production';
   if (comSwagger) configurarSwagger(app);
 
-  // 0.0.0.0: o Fastify escuta só em localhost por padrão, o que não é alcançável de dentro de um container.
-  await app.listen(port, '0.0.0.0', () => {
+  // Só nesta máquina por padrão. No container, o Dockerfile define HOST=0.0.0.0 para o proxy alcançar a API.
+  await app.listen(port, process.env.HOST ?? 'localhost', () => {
     Logger.log(`Servidor rodando em: ${baseUrl}`);
     if (comSwagger) Logger.log(`Swagger docs em: ${baseUrl}/docs`);
   });

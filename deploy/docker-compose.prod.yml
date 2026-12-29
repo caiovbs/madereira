@@ -50,6 +50,8 @@ services:
       - path: .env
         required: false
     environment:
+      # Fixo aqui para o .env não conseguir desligar as travas de produção (Swagger e login de exemplo).
+      NODE_ENV: production
       DATABASE_URL: postgresql://madeireira:${DB_PASSWORD}@db:5432/madeireira?schema=public
       NODE_OPTIONS: --max-old-space-size=256
       AUTH_USER: ${AUTH_USER:?defina AUTH_USER no deploy/.env}

@@ -1,5 +1,12 @@
 const TAMANHO_MINIMO_SEGREDO = 32;
 
+/** Login do .env.example: é público, então não vale em produção. */
+const PUBLICOS = {
+  senhaHash:
+    'scrypt:34bb64896bd85272d983d1f52818a5cc:a1a1588d516649b282ed2e4b10ea3bdad1795d7618d15b63a6a848eb78fe7b63',
+  jwtSecret: 'so-para-desenvolvimento-local-nao-use-em-outro-lugar',
+};
+
 /** Sem renovação: ao expirar, a pessoa entra de novo. */
 export const SESSAO_SEGUNDOS = 8 * 60 * 60;
 
@@ -22,6 +29,14 @@ export function getAuthConfig(env: NodeJS.ProcessEnv = process.env): AuthConfig 
   }
   if (JWT_SECRET.length < TAMANHO_MINIMO_SEGREDO) {
     throw new Error(`JWT_SECRET precisa ter pelo menos ${TAMANHO_MINIMO_SEGREDO} caracteres.`);
+  }
+  if (
+    env.NODE_ENV === 'production' &&
+    (AUTH_PASSWORD_HASH === PUBLICOS.senhaHash || JWT_SECRET === PUBLICOS.jwtSecret)
+  ) {
+    throw new Error(
+      'O login do .env.example é público e não vale em produção (gere o seu com: node scripts/gerar-login.mjs).',
+    );
   }
   return { usuario: AUTH_USER, senhaHash: AUTH_PASSWORD_HASH, jwtSecret: JWT_SECRET };
 }

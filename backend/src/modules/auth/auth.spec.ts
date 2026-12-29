@@ -1,5 +1,7 @@
 import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { parse } from 'dotenv';
 import { JwtService } from '@nestjs/jwt';
 import { NestFastifyApplication } from '@nestjs/platform-fastify';
 import { Test } from '@nestjs/testing';
@@ -138,6 +140,20 @@ describe('getAuthConfig', () => {
 
   it('aceita a configuração completa', () => {
     expect(getAuthConfig(valido).usuario).toBe('a');
+  });
+
+  // Lê o arquivo de verdade: se o exemplo mudar, a lista em config/auth.ts precisa mudar junto.
+  const exemplo = parse(readFileSync(join(__dirname, '../../../.env.example')));
+
+  it('aceita o login do .env.example só fora de produção', () => {
+    expect(getAuthConfig(exemplo).usuario).toBe('admin');
+    expect(() => getAuthConfig({ ...exemplo, NODE_ENV: 'production' })).toThrow('público');
+  });
+
+  it.each(['AUTH_PASSWORD_HASH', 'JWT_SECRET'])('recusa em produção só o %s do exemplo', nome => {
+    const env = { ...valido, NODE_ENV: 'production' };
+    expect(getAuthConfig(env).usuario).toBe('a');
+    expect(() => getAuthConfig({ ...env, [nome]: exemplo[nome] })).toThrow('público');
   });
 
   it.each([
