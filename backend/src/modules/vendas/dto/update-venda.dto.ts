@@ -15,7 +15,7 @@ import {
   Min,
   ValidateNested,
 } from 'class-validator';
-import { QUANTIDADE_MAXIMA } from '../../../common/constants';
+import { MEDIDA_MAXIMA, QUANTIDADE_MAXIMA, VALOR_MAXIMO } from '../../../common/constants';
 
 export class UpdateItemVendaDto {
   @ApiPropertyOptional()
@@ -32,6 +32,7 @@ export class UpdateItemVendaDto {
   @IsOptional()
   @IsNumber()
   @IsPositive()
+  @Max(MEDIDA_MAXIMA)
   cortarParaM?: number;
 
   @ApiPropertyOptional()
@@ -67,11 +68,13 @@ export class UpdateVendaDto {
   @IsOptional()
   @IsNumber()
   @Min(0)
+  @Max(VALOR_MAXIMO)
   frete?: number;
 
   @ApiPropertyOptional()
   @IsOptional()
   @IsNumber()
   @Min(0)
+  @Max(VALOR_MAXIMO)
   desconto?: number;
 }

@@ -295,6 +295,27 @@ const conta = await must(post('/financeiro/lancamentos', { sentido: 'entrada', d
 status = await aoMesmoTempo(5, () => post(`/financeiro/lancamentos/${conta.id}/realizar`));
 check('realizar o mesmo lançamento 5x ao mesmo tempo: uma passa, o resto dá 422', soUmPassa(status), `(recebido ${status})`);
 
+console.log('Limites de valores');
+const CARO = 100_000_000_000; // não cabe no Decimal(12,2)
+const itemCompra = (custoUnit, quantidade = 1) => [{ produtoId: pi.id, quantidade, custoUnit }];
+const produtoNovo = { tipoId: tipoInt.id, estado: 'bruta', espessuraCm: 1, larguraCm: 1, comprimentoEstoqueM: 1, preco: 1 };
+await rejeita('preço gigante é recusado', post('/produtos', { ...produtoNovo, preco: CARO }), 400);
+await rejeita('medida gigante é recusada', post('/produtos', { ...produtoNovo, larguraCm: 10_000 }), 400);
+await rejeita('custo gigante ao editar o produto é recusado', patch(`/produtos/${pi.id}`, { custo: CARO }), 400);
+await rejeita('estoque mínimo gigante é recusado', patch(`/produtos/${pi.id}`, { estoqueMinimo: GIGANTE }), 400);
+await rejeita('frete gigante é recusado', post('/vendas', { frete: CARO, itens: itens(1) }), 400);
+await rejeita('desconto gigante ao editar a venda é recusado', patch(`/vendas/${gratis.id}`, { desconto: CARO }), 400);
+await rejeita('corte gigante é recusado', post('/vendas', { itens: [{ ...itens(1)[0], cortarParaM: 10_000 }] }), 400);
+await rejeita('custo unitário gigante é recusado', post('/compras', { itens: itemCompra(CARO) }), 400);
+await rejeita('lançamento avulso gigante é recusado', post('/financeiro/lancamentos', { sentido: 'saida', descricao: 'x', valor: CARO }), 400);
+await rejeita('total de compra que não cabe no banco é recusado', post('/compras', { itens: itemCompra(1_000_000, 1_000_000) }), 422, 'máximo');
+await rejeita('total de venda que não cabe no banco é recusado', post('/vendas', { frete: 9_999_999_999, itens: itens(1) }), 422, 'máximo');
+await rejeita('compra sem itens é recusada', post('/compras', { itens: [] }), 400);
+const comItem = await comprar(1);
+await rejeita('editar a compra para ficar sem itens é recusado', patch(`/compras/${comItem.id}`, { itens: [] }), 400);
+await rejeita('editar a compra para um total que não cabe é recusado', patch(`/compras/${comItem.id}`, { itens: itemCompra(1_000_000, 1_000_000) }), 422, 'máximo');
+await must(post(`/compras/${comItem.id}/cancelar`), 'cancelar pedido');
+
 console.log('Estoque e movimentos');
 const final = await prod(p.id);
 check('estoque final = base + 100 − 15 − 2 − (vendas da rota)', final.qtdAtual === base + 83 - qtdRota - 1, `qtd=${final.qtdAtual} base=${base}`);

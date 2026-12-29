@@ -1,4 +1,5 @@
 import { BusinessRuleError } from '../../../common/errors';
+import { validarValorMaximo } from '../../../common/utils';
 
 /** Subtotal + frete − desconto (RF-V7), em centavos inteiros para não acumular erro de float. */
 export function calcularTotal(subtotal: number, frete: number, desconto: number): number {
@@ -10,5 +11,7 @@ export function calcularTotal(subtotal: number, frete: number, desconto: number)
       desconto,
     });
   }
+  validarValorMaximo(subtotal);
+  validarValorMaximo(total);
   return total;
 }

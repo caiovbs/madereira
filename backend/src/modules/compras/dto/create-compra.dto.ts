@@ -2,6 +2,7 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { FormaPagamento } from '@prisma/client';
 import { Type } from 'class-transformer';
 import {
+  ArrayMinSize,
   IsArray,
   IsDateString,
   IsEnum,
@@ -14,7 +15,7 @@ import {
   Min,
   ValidateNested,
 } from 'class-validator';
-import { QUANTIDADE_MAXIMA } from '../../../common/constants';
+import { QUANTIDADE_MAXIMA, VALOR_MAXIMO } from '../../../common/constants';
 
 export class CreateItemCompraDto {
   @ApiProperty()
@@ -30,6 +31,7 @@ export class CreateItemCompraDto {
   @ApiProperty()
   @IsNumber()
   @IsPositive()
+  @Max(VALOR_MAXIMO)
   custoUnit: number;
 }
 
@@ -41,6 +43,7 @@ export class CreateCompraDto {
 
   @ApiProperty({ type: [CreateItemCompraDto] })
   @IsArray()
+  @ArrayMinSize(1)
   @ValidateNested({ each: true })
   @Type(() => CreateItemCompraDto)
   itens: CreateItemCompraDto[];
