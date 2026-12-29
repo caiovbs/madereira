@@ -37,7 +37,8 @@ export class CompraRepository extends BaseRepositoryPrisma(Compra, 'compra') {
     return this.format(data);
   }
 
-  async update(id: string, input: UpdateCompraDto): Promise<Compra> {
+  /** Edita um pedido. Devolve null se a compra já não estiver em pedido. */
+  async update(id: string, input: UpdateCompraDto): Promise<Compra | null> {
     const data: Prisma.CompraUncheckedUpdateInput = {};
     if (input.fornecedorId !== undefined) data.fornecedorId = input.fornecedorId;
     if (input.formaPagamento !== undefined) data.formaPagamento = input.formaPagamento;
@@ -57,10 +58,12 @@ export class CompraRepository extends BaseRepositoryPrisma(Compra, 'compra') {
       };
     }
 
-    const result = await this.delegate.update({
-      where: { id },
-      data,
-      include: INCLUDE_ITENS,
+    const result = await this.prismaService.$transaction(async tx => {
+      // Trava a linha: a compra não pode ser recebida nem cancelada no meio da edição.
+      await tx.$queryRaw`SELECT id FROM compra WHERE id = ${id}::uuid FOR UPDATE`;
+      const current = await tx.compra.findUnique({ where: { id }, select: { status: true } });
+      if (current?.status !== CompraStatus.pedido) return null;
+      return tx.compra.update({ where: { id }, data, include: INCLUDE_ITENS });
     });
     return this.format(result);
   }
@@ -86,13 +89,14 @@ export class CompraRepository extends BaseRepositoryPrisma(Compra, 'compra') {
     return this.formatMany(data);
   }
 
-  async cancelar(id: string): Promise<Compra> {
-    const data = await this.delegate.update({
-      where: { id },
-      data: { status: 'cancelada' },
-      include: INCLUDE_ITENS,
+  /** Cancela um pedido. Devolve null se o status já tiver mudado. */
+  async cancelar(id: string): Promise<Compra | null> {
+    // O status vai no WHERE para checar e gravar numa operação só (receber e cancelar ao mesmo tempo).
+    const { count } = await this.delegate.updateMany({
+      where: { id, status: CompraStatus.pedido },
+      data: { status: CompraStatus.cancelada },
     });
-    return this.format(data);
+    return count ? this.getById(id) : null;
   }
 
   format(obj: any): Compra {

@@ -1,5 +1,4 @@
 import { Injectable } from '@nestjs/common';
-import { VendaStatus } from '@prisma/client';
 import { IUseCase } from '../../../../common/types';
 import { BusinessRuleError, ObjectNotFoundError } from '../../../../common/errors';
 import { ProdutoRepository } from '../../../produtos/repositories';
@@ -22,9 +21,6 @@ export class UpdateVendaUseCase implements IUseCase<UpdateVendaInput, Venda> {
   async execute({ id, data }: UpdateVendaInput): Promise<Venda> {
     const venda = await this.vendaRepository.getById(id);
     if (!venda) throw new ObjectNotFoundError({ objectType: 'Venda', field: 'id' });
-    if (venda.status !== VendaStatus.orcamento) {
-      throw new BusinessRuleError('Venda só pode ser editada enquanto for orçamento.');
-    }
 
     let itensComPreco: any[] | undefined;
     if (data.itens !== undefined) {
@@ -45,6 +41,9 @@ export class UpdateVendaUseCase implements IUseCase<UpdateVendaInput, Venda> {
       );
     }
 
-    return this.vendaRepository.update(id, data, itensComPreco);
+    const atualizada = await this.vendaRepository.update(id, data, itensComPreco);
+    if (!atualizada)
+      throw new BusinessRuleError('Venda só pode ser editada enquanto for orçamento.');
+    return atualizada;
   }
 }

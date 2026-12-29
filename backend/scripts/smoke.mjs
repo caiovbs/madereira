@@ -183,6 +183,118 @@ await rejeita('salvar ordem com entrega inexistente é recusado', call('PUT', '/
 const vazio = await must(get('/entregas/rota?data=2099-01-01'), 'rota vazia');
 check('dia sem entregas devolve rota vazia', vazio.paradas.length === 0 && vazio.total.paradas === 0);
 
+console.log('Integridade: vendas');
+// Produto próprio, para não interferir nas contas de estoque do produto acima.
+const GIGANTE = 3_000_000_000; // não cabe no Int do Postgres
+const ID_LIVRE = '00000000-0000-4000-8000-000000000000';
+let tipoInt = (await must(get('/tipos-madeira?search=ZZ Integridade'), 'tipos')).find((t) => t.nome === 'ZZ Integridade');
+tipoInt ??= await must(post('/tipos-madeira', { nome: 'ZZ Integridade' }), 'tipo integridade');
+let pi = (await must(get(`/produtos?tipoId=${tipoInt.id}`), 'produtos'))[0];
+pi ??= await must(post('/produtos', {
+  tipoId: tipoInt.id, estado: 'bruta', espessuraCm: 5, larguraCm: 10, comprimentoEstoqueM: 3, custo: 10, preco: 20,
+}), 'produto integridade');
+const pix = { formaPagamento: 'pix' };
+const itens = (...quantidades) => quantidades.map((quantidade) => ({ produtoId: pi.id, quantidade }));
+const estoque = async () => (await prod(pi.id)).qtdAtual;
+const orcar = (dados) => must(post('/vendas', { itens: itens(1), ...dados }), 'orçar');
+const comprar = (quantidade) => must(post('/compras', { itens: [{ produtoId: pi.id, quantidade, custoUnit: 10 }] }), 'comprar');
+const repor = async (quantidade) => must(post(`/compras/${(await comprar(quantidade)).id}/receber`, pix), 'repor');
+const lancamentosDe = async (campo, id) =>
+  (await must(get(`/financeiro/lancamentos?origemTipo=${campo === 'vendaId' ? 'venda' : 'compra'}`), 'lançamentos')).filter((l) => l[campo] === id);
+const aoMesmoTempo = async (n, fn) => (await Promise.all(Array.from({ length: n }, (_, i) => fn(i)))).map((r) => r.status);
+const soUmPassa = (status) => status.filter((s) => s === 201).length === 1 && status.every((s) => s === 201 || s === 422);
+
+await repor(10);
+let antes = await estoque();
+let quase = antes - 2; // cabe uma vez no estoque, não duas
+const repetido = await orcar({ itens: itens(quase, quase) });
+await rejeita('mesmo produto em duas linhas: vale a soma', post(`/vendas/${repetido.id}/fechar`, pix), 422, 'Estoque insuficiente');
+check('estoque intacto após recusar a soma', (await estoque()) === antes, `antes=${antes} qtd=${await estoque()}`);
+antes = await estoque();
+await repor(12);
+const cabem = await orcar({ itens: itens(5, 5) });
+await must(post(`/vendas/${cabem.id}/fechar`, pix), 'fechar duas linhas');
+check('duas linhas que cabem no estoque baixam a soma', (await estoque()) === antes + 2, `antes=${antes} qtd=${await estoque()}`);
+
+await repor(Math.max(0, 10 - (await estoque())) + 10);
+antes = await estoque();
+quase = antes - 2;
+const disputa = await Promise.all([1, 2, 3].map(() => orcar({ itens: itens(quase) })));
+let status = await aoMesmoTempo(3, (i) => post(`/vendas/${disputa[i].id}/fechar`, pix));
+check('3 vendas disputando o mesmo estoque: só uma fecha', soUmPassa(status), `(recebido ${status})`);
+check('a disputa não deixa o estoque negativo', (await estoque()) === 2, `qtd=${await estoque()}`);
+
+await repor(100);
+for (const tipoEntrega of ['entrega', 'retirada']) {
+  antes = await estoque();
+  const v = await orcar({ tipoEntrega });
+  status = await aoMesmoTempo(5, () => post(`/vendas/${v.id}/fechar`, pix));
+  check(`fechar a mesma venda 5x ao mesmo tempo (${tipoEntrega}): uma passa, o resto dá 422`, soUmPassa(status), `(recebido ${status})`);
+  check(`  ... com uma baixa e um lançamento (${tipoEntrega})`,
+    (await estoque()) === antes - 1 && (await lancamentosDe('vendaId', v.id)).length === 1, `antes=${antes} qtd=${await estoque()}`);
+}
+
+const fecharCancelar = [];
+const fecharEditar = [];
+for (let i = 0; i < 5; i++) {
+  const c = await orcar();
+  fecharCancelar.push(await aoMesmoTempo(2, (j) => (j ? post(`/vendas/${c.id}/cancelar`) : post(`/vendas/${c.id}/fechar`, pix))));
+  const e = await orcar();
+  antes = await estoque();
+  await Promise.all([post(`/vendas/${e.id}/fechar`, pix), patch(`/vendas/${e.id}`, { itens: itens(3) })]);
+  const depois = await must(get(`/vendas/${e.id}`), 'venda editada');
+  const [lanc] = await lancamentosDe('vendaId', e.id);
+  fecharEditar.push(antes - (await estoque()) === depois.itens[0].quantidade && lanc?.valor === depois.total);
+}
+check('fechar e cancelar ao mesmo tempo: só um vale', fecharCancelar.every(soUmPassa), JSON.stringify(fecharCancelar));
+check('editar durante o fechamento não descasa itens, estoque e caixa', fecharEditar.every(Boolean), JSON.stringify(fecharEditar));
+
+await rejeita('quantidade gigante na venda é recusada', post('/vendas', { itens: itens(GIGANTE) }), 400);
+const rascunho = await orcar({ itens: [] });
+await rejeita('quantidade gigante ao editar a venda é recusada', patch(`/vendas/${rascunho.id}`, { itens: itens(GIGANTE) }), 400);
+await rejeita('orçamento vazio é salvo, mas não fecha', post(`/vendas/${rascunho.id}/fechar`, pix), 422, 'sem itens');
+await rejeita('desconto maior que subtotal + frete é recusado', post('/vendas', { frete: 5, desconto: 25.01, itens: itens(1) }), 422, 'Desconto');
+const gratis = await orcar({ frete: 5, desconto: 25 });
+check('desconto igual a subtotal + frete é aceito (total 0)', gratis.total === 0);
+await rejeita('aumentar o desconto além do total é recusado', patch(`/vendas/${gratis.id}`, { desconto: 26 }), 422, 'Desconto');
+await rejeita('trocar os itens deixando o total negativo é recusado', patch(`/vendas/${gratis.id}`, { itens: [] }), 422, 'Desconto');
+await rejeita('fechar venda inexistente dá 404', post(`/vendas/${ID_LIVRE}/fechar`, pix), 404);
+
+console.log('Integridade: retirada');
+const retirada = await orcar({ tipoEntrega: 'retirada', itens: [{ produtoId: pi.id, quantidade: 1, aparelhar: true }] });
+await must(post(`/vendas/${retirada.id}/fechar`, pix), 'fechar retirada');
+check('retirada não cria entrega', (await must(get(`/entregas?vendaId=${retirada.id}`), 'entregas')).length === 0);
+const doPatio = await must(get(`/patio/tarefas?vendaId=${retirada.id}`), 'tarefas');
+const separar = doPatio.find((t) => t.tipo === 'separar');
+const preparar = doPatio.find((t) => t.tipo === 'preparar');
+await rejeita('retirada não é separada com preparo pendente', post(`/patio/tarefas/${separar.id}/concluir`), 422, 'pendente');
+await must(post(`/patio/tarefas/${preparar.id}/concluir`), 'concluir preparo');
+const liberada = await post(`/patio/tarefas/${separar.id}/concluir`);
+check('com o preparo concluído, a retirada é separada', liberada.data?.status === 'concluida', JSON.stringify(liberada.body));
+
+console.log('Integridade: compras e financeiro');
+antes = await estoque();
+const paralela = await comprar(50);
+status = await aoMesmoTempo(5, () => post(`/compras/${paralela.id}/receber`, pix));
+check('receber a mesma compra 5x ao mesmo tempo: uma passa, o resto dá 422', soUmPassa(status), `(recebido ${status})`);
+check('  ... com uma entrada e um lançamento',
+  (await estoque()) === antes + 50 && (await lancamentosDe('compraId', paralela.id)).length === 1, `antes=${antes} qtd=${await estoque()}`);
+const receberCancelar = [];
+for (let i = 0; i < 5; i++) {
+  const c = await comprar(1);
+  receberCancelar.push(await aoMesmoTempo(2, (j) => (j ? post(`/compras/${c.id}/cancelar`) : post(`/compras/${c.id}/receber`, pix))));
+}
+check('receber e cancelar ao mesmo tempo: só um vale', receberCancelar.every(soUmPassa), JSON.stringify(receberCancelar));
+await rejeita('quantidade gigante na compra é recusada', post('/compras', { itens: [{ ...itens(GIGANTE)[0], custoUnit: 1 }] }), 400);
+const aberto = await comprar(1);
+await rejeita('quantidade gigante ao editar a compra é recusada',
+  patch(`/compras/${aberto.id}`, { itens: [{ ...itens(GIGANTE)[0], custoUnit: 1 }] }), 400);
+await must(post(`/compras/${aberto.id}/cancelar`), 'cancelar pedido');
+await rejeita('cancelar compra inexistente dá 404', post(`/compras/${ID_LIVRE}/cancelar`), 404);
+const conta = await must(post('/financeiro/lancamentos', { sentido: 'entrada', descricao: 'smoke test', valor: 1 }), 'avulso');
+status = await aoMesmoTempo(5, () => post(`/financeiro/lancamentos/${conta.id}/realizar`));
+check('realizar o mesmo lançamento 5x ao mesmo tempo: uma passa, o resto dá 422', soUmPassa(status), `(recebido ${status})`);
+
 console.log('Estoque e movimentos');
 const final = await prod(p.id);
 check('estoque final = base + 100 − 15 − 2 − (vendas da rota)', final.qtdAtual === base + 83 - qtdRota - 1, `qtd=${final.qtdAtual} base=${base}`);
