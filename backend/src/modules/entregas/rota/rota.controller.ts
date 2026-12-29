@@ -1,5 +1,6 @@
-import { Body, Controller, Get, Put, Query } from '@nestjs/common';
+import { Body, Controller, Get, Put, Query, UseGuards } from '@nestjs/common';
 import { ApiPropertyOptional, ApiQuery, ApiTags } from '@nestjs/swagger';
+import { ThrottlerGuard } from '@nestjs/throttler';
 import { ArrayNotEmpty, IsArray, IsUUID } from 'class-validator';
 import { RotaService } from './rota.service';
 
@@ -18,7 +19,9 @@ export class SalvarOrdemRotaDto {
 export class RotaController {
   constructor(private readonly service: RotaService) {}
 
+  /** Limitada (30 por minuto) porque consulta serviços gratuitos de mapas. */
   @Get('/')
+  @UseGuards(ThrottlerGuard)
   @ApiQuery({ name: 'data', required: true, description: 'AAAA-MM-DD' })
   @ApiQuery({ name: 'caminhaoId', required: false })
   @ApiQuery({ name: 'motoristaId', required: false })
