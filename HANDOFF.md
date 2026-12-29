@@ -22,26 +22,27 @@ App web de gestão de madeireira: estoque, vendas e orçamentos, compras, pátio
 - **Documentação:** `docs/` tem requisitos funcionais e não funcionais, modelo de dados, `design.md` (telas e decisões de UX), arquitetura, um protótipo e `deploy-aws.md`.
 - **Ciclo do MVP:** cadastrar → orçar/vender → baixar estoque → pátio → entregar → receber. Fechar uma venda é uma transação única que baixa o estoque, cria as tarefas do pátio, cria a entrega e lança no financeiro.
 
-### Situação atual (avaliada em 24/11/2026)
+### Situação atual (avaliada em 29/12/2026)
 
-- O `main` está no merge do PR #8. Só existe a branch `main`, local e no origin; as branches mergeadas foram apagadas.
-- PRs já mergeados: #2 (plano de deploy na AWS), #3 (`CLAUDE.md`), #4 (este handoff), #5 (`CLAUDE.local.md` no `.gitignore`), #6 (região do plano de deploy → `us-east-2`), #7 (status do README e handoff) e #8 (CI).
+- O `main` está no merge do PR #15.
+- PRs já mergeados: #2 (plano de deploy na AWS), #3 (`CLAUDE.md`), #4 (este handoff), #5 (`CLAUDE.local.md` no `.gitignore`), #6 (região do plano de deploy → `us-east-2`), #7 (status do README e handoff), #8 (CI), #9 (CI no README e handoff), #10 (requisito de custo da AWS), #11 (Dockerfiles e stack de produção), #12 (Node 24), #13 e #14 (integridade e limites em vendas e compras) e #15 (skill `verify`).
 - O frontend já busca todos os dados na API; não há mock. A seção "Status" do README foi atualizada.
 - Existe um `tmp.js` não rastreado na raiz, do usuário; não mexer nele.
 - **Pendências conhecidas:**
   1. **Não existe login nem autenticação.** O backend não tem nenhum guard.
-  2. **Quase não há testes automatizados:** só o `backend/src/app.controller.spec.ts` gerado pelo Nest. O fechamento de venda só é coberto pelo smoke test (`scripts/smoke.mjs`, pela API), não por teste unitário ou de integração no jest.
-  3. **Lint do backend com 173 warnings:** as regras `no-unsafe-*` estão como warning (TODO no `eslint.config.mjs`) até os repositórios com delegates do Prisma serem tipados.
+  2. **Quase não há testes automatizados:** só o `backend/src/app.controller.spec.ts` gerado pelo Nest. As regras de venda, compra e concorrência só são cobertas pelo smoke test (`scripts/smoke.mjs`, pela API), não por teste unitário ou de integração no jest.
+  3. **Lint do backend com 157 warnings:** as regras `no-unsafe-*` estão como warning (TODO no `eslint.config.mjs`) até os repositórios com delegates do Prisma serem tipados.
 
 ### CI (GitHub Actions, PR #8)
 
-- `.github/workflows/ci.yml`: roda em todo PR e em push no `main`, com dois jobs.
-  - **Backend** (Node 24 + Postgres 16 como service): `npm ci`, `prisma generate`, `lint:check`, `typecheck`, jest, build, `prisma migrate deploy`, `prisma migrate diff --exit-code` (falha se o schema tiver mudança sem migration) e, num único passo, sobe o mock-geo e a API, roda `seed.mjs` e `smoke.mjs` (62 verificações).
+- `.github/workflows/ci.yml`: roda em todo PR e em push no `main`, com três jobs.
+  - **Backend** (Node 24 + Postgres 16 como service): `npm ci`, `prisma generate`, `lint:check`, `typecheck`, jest, build, `prisma migrate deploy`, `prisma migrate diff --exit-code` (falha se o schema tiver mudança sem migration) e, num único passo, sobe o mock-geo e a API, roda `seed.mjs` e `smoke.mjs` (105 verificações).
   - **Frontend:** `npm ci`, oxlint e `npm run build`.
+  - **Docker:** builda as imagens de produção, sem executá-las. Quem as executa é a skill `verify`, localmente.
 - **Sem serviços externos no CI:** `backend/scripts/mock-geo.mjs` imita Nominatim, Photon e OSRM na porta 3999 (respostas determinísticas). A API aponta para ele via `NOMINATIM_URL`, `PHOTON_URL` e `OSRM_URL`; sem essas variáveis, usa os serviços públicos.
 - O smoke test cria os próprios dados de teste ("ZZ Teste", "ZZ Teste Rota 1–3") e passa num banco vazio.
 - O `.prettierrc` do backend foi alinhado ao código (`semi: true`, `trailingComma: all`). Scripts novos no backend: `lint:check`, `format:check` e `typecheck`.
-- **Ainda não há CD:** build de imagens e deploy entram junto com os Dockerfiles e o Terraform.
+- **Ainda não há CD:** publicar as imagens e fazer o deploy entram junto com o Terraform.
 - Para testar o fluxo do CI localmente sem mexer no banco do usuário: Postgres descartável em outra porta (ex.: `docker run --rm -p 55432:5432 postgres:16-alpine`) e API em outra porta (`PORT=3100`, `API_URL=http://localhost:3100` para os scripts).
 
 ## Ambiente local do usuário (Windows 11)
@@ -109,22 +110,21 @@ Foi extraído do frontend e publicado como artifact no claude.ai: **https://clau
 
 ### Plano de deploy (detalhes em `docs/deploy-aws.md`)
 
-**Não foi implementado nem testado.**
+**Os containers estão prontos e testados localmente; o Terraform e o deploy, não.**
 
 - **Instância:** uma `t3.micro` com Ubuntu 24.04 e 20 GB de gp3, em **`us-east-2`**, criada via **Terraform** com state local.
 - **`user_data`:** cria 2 GB de swap (1 GB de RAM não aguenta o `npm ci`) e instala o Docker.
-- **Security group:** libera as portas 22 e 80 **só para o IP do usuário**. Fica sem domínio e sem HTTPS, o que é aceitável porque não há login e é só estudo.
+- **Security group:** libera as portas 22 e 80 **só para o IP do usuário**. Fica sem domínio e sem HTTPS, aceito enquanto os dados forem fictícios; o login entra antes do deploy (`docs/SECURITY.md`).
 - **Alerta:** `aws_budgets_budget` de US$ 1/mês.
 - **Na VM, via Docker Compose (`deploy/docker-compose.prod.yml`):**
   - Postgres sem porta exposta;
-  - API buildada pelo `backend/Dockerfile` (node:22-slim com openssl), que roda `prisma migrate deploy` antes de `node dist/main`;
+  - API buildada pelo `backend/Dockerfile` (node:24.24.0-alpine com openssl); as migrations rodam antes, no serviço `migrate`;
   - `web`: Caddy servindo o build do front (feito com `VITE_API_URL=/api`) e fazendo proxy de `/api/*` → `api:3000`.
-- **Atenção no Dockerfile:** o `npm prune --omit=dev` remove o CLI `prisma` usado no `migrate deploy`. Mover `prisma` para `dependencies` ou ajustar o Dockerfile.
 - **Fluxo:** `terraform apply -var meu_ip=$(curl -s ifconfig.me)/32 -var email=...`, depois SSH, `git clone`, criar `.env` com `DB_PASSWORD` e rodar `docker compose ... up -d --build`. **Rodar `terraform destroy` ao terminar de estudar.**
 - **A fazer:**
   - instalar o Terraform (ainda não está na máquina);
   - conferir se o provider AWS do Terraform aceita as credenciais do `aws login` com o profile `madereira`;
-  - criar de fato `infra/`, os Dockerfiles e `deploy/`;
+  - criar de fato `infra/`;
   - CD: estender o GitHub Actions para buildar as imagens fora da `t3.micro` (ex.: publicar no GHCR, grátis para repo público).
 
 ## Backlog sugerido (ainda não iniciado)

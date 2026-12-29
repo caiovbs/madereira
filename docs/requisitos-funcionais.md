@@ -72,7 +72,7 @@ App para unificar a gestão de uma madeireira: estoque, vendas/orçamentos, comp
 
 ## 6. Módulo Pátio / Tarefas
 
-- **RF-P1** — Gerar tarefas automaticamente ao Fechar Venda: **Preparar** (com checklist ☐ cortar para X / ☐ aparelhar) para itens com preparo; **Separar** para vendas de retirada.
+- **RF-P1** — Gerar tarefas automaticamente ao Fechar Venda: **Preparar** (com checklist ☐ cortar para X / ☐ aparelhar) para itens com preparo; **Separar** para toda venda, de retirada ou entrega.
 - **RF-P2** — Cada tarefa exibe: o que fazer, produto/quantidade e venda/cliente de origem.
 - **RF-P3** — Listar tarefas em fila, com filtro padrão **Pendentes**.
 - **RF-P4** — Concluir tarefa marcando os passos do checklist (Pendente → Concluída).

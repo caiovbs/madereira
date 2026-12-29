@@ -24,7 +24,7 @@
 
 - **Uma `t3.micro`** (elegível nos dois modelos), Ubuntu 24.04, 20 GB gp3.
 - **Docker Compose** na VM: Postgres, API (NestJS) e Caddy servindo o front e fazendo proxy de `/api` → API.
-- Acesso **só do seu IP** (security group), HTTP na porta 80, sem domínio/HTTPS.
+- Acesso **só do seu IP** (security group), HTTP na porta 80, sem domínio/HTTPS. Só dados fictícios ([SECURITY.md](SECURITY.md#decisões)).
 - Sem Elastic IP, snapshots, RDS ou load balancer (tudo isso custa).
 - **Alerta de orçamento de US$ 1** (gratuito).
 - State do Terraform local.
@@ -55,7 +55,7 @@ resource "aws_key_pair" "eu" {
   public_key = file("~/.ssh/id_ed25519.pub")
 }
 
-# Só o seu IP acessa: dispensa login/HTTPS para estudo
+# Só o seu IP acessa: dispensa HTTPS enquanto os dados forem fictícios
 resource "aws_security_group" "app" {
   name = "madereira"
   ingress {
@@ -169,8 +169,9 @@ terraform destroy
 
 ## Próximos passos
 
-1. Criar de fato `infra/` (Terraform). Os Dockerfiles e o `deploy/` já existem.
-2. Opcional: GitHub Actions buildando as imagens (evita build na `t3.micro`) e fazendo o deploy por SSH.
+1. Implementar o login (RNF-S1), decidido como pré-requisito do deploy.
+2. Criar de fato `infra/` (Terraform). Os Dockerfiles e o `deploy/` já existem.
+3. Opcional: GitHub Actions buildando as imagens (evita build na `t3.micro`) e fazendo o deploy por SSH.
 
 ## Fontes
 
