@@ -123,7 +123,7 @@ Implementados e testados localmente (build, migrations, seed e smoke test passan
 
 | Arquivo | O que faz |
 |---|---|
-| [`backend/Dockerfile`](../backend/Dockerfile) | `node:22-alpine`, com dois alvos. **`runtime`** (padrão): só a API (`node dist/main`), sem o CLI do Prisma, como usuário `node`, com healthcheck em `/docs`; o `node_modules` passa por `npm prune --omit=dev --omit=optional --omit=peer` e por uma limpeza dos runtimes do Prisma que não usamos, source maps, `.d.ts` e markdown. **`migrate`**: só o CLI do Prisma (versão do lockfile) + `prisma/`, roda `prisma migrate deploy` e sai. |
+| [`backend/Dockerfile`](../backend/Dockerfile) | `node:24.24.0-alpine`, com dois alvos. **`runtime`** (padrão): só a API (`node dist/main`), sem o CLI do Prisma, como usuário `node`, com healthcheck em `/docs`; o `node_modules` passa por `npm prune --omit=dev --omit=optional --omit=peer` e por uma limpeza dos runtimes do Prisma que não usamos, source maps, `.d.ts` e markdown. **`migrate`**: só o CLI do Prisma (versão do lockfile) + `prisma/`, roda `prisma migrate deploy` e sai. |
 | [`frontend/Dockerfile`](../frontend/Dockerfile) | Build do Vite com `VITE_API_URL=/api` e imagem final `caddy:2-alpine` com o build em `/srv`. |
 | [`frontend/Caddyfile`](../frontend/Caddyfile) | Embutido na imagem do front. Faz proxy de `/api/*` para `api:3000` (tirando o prefixo), fallback de SPA para `index.html`, gzip/zstd e cache longo em `/assets/*`. |
 | [`deploy/docker-compose.prod.yml`](../deploy/docker-compose.prod.yml) | `db` (Postgres 16 alpine, sem porta exposta, ajustado para pouca RAM), `migrate` (roda uma vez e sai), `api` (sobe só depois do `migrate` terminar com sucesso; `init: true` para desligar limpo) e `web`. Só a porta do `web` é publicada (`WEB_PORT`, padrão 80). Tem limites de memória e espera o banco/API ficarem saudáveis. |
@@ -139,8 +139,9 @@ Medido localmente com a stack rodando: cerca de 140 MB de RAM no total (db ~60, 
 | Base `node:22-alpine` + `binaryTargets` musl do Prisma | 730 MB | −88 MB |
 | Migrations no alvo `migrate` (CLI do Prisma fora do runtime) | 498 MB | −232 MB |
 | Limpeza de runtimes do Prisma, source maps, `.d.ts` e markdown | **339 MB** | −159 MB |
+| Troca para o Node 24.24.0 | 336 MB | −3 MB |
 
-A imagem `migrate` tem 446 MB, mas reaproveita a camada base `node:22-alpine` da API. Agora o maior pedaço da API é a própria base (~178 MB descompactados). O porquê de cada passo, o que não funcionou e como medir estão em [Otimização das imagens Docker](otimizacao-imagens-docker.md).
+A imagem `migrate` tem 443 MB, mas reaproveita a camada base `node:24.24.0-alpine` da API. Agora o maior pedaço da API é a própria base (~182 MB descompactados). O porquê de cada passo, o que não funcionou e como medir estão em [Otimização das imagens Docker](otimizacao-imagens-docker.md).
 
 ## Uso
 

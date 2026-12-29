@@ -36,7 +36,7 @@ App web de gestão de madeireira: estoque, vendas e orçamentos, compras, pátio
 ### CI (GitHub Actions, PR #8)
 
 - `.github/workflows/ci.yml`: roda em todo PR e em push no `main`, com dois jobs.
-  - **Backend** (Node 22 + Postgres 16 como service): `npm ci`, `prisma generate`, `lint:check`, `typecheck`, jest, build, `prisma migrate deploy`, `prisma migrate diff --exit-code` (falha se o schema tiver mudança sem migration) e, num único passo, sobe o mock-geo e a API, roda `seed.mjs` e `smoke.mjs` (62 verificações).
+  - **Backend** (Node 24 + Postgres 16 como service): `npm ci`, `prisma generate`, `lint:check`, `typecheck`, jest, build, `prisma migrate deploy`, `prisma migrate diff --exit-code` (falha se o schema tiver mudança sem migration) e, num único passo, sobe o mock-geo e a API, roda `seed.mjs` e `smoke.mjs` (62 verificações).
   - **Frontend:** `npm ci`, oxlint e `npm run build`.
 - **Sem serviços externos no CI:** `backend/scripts/mock-geo.mjs` imita Nominatim, Photon e OSRM na porta 3999 (respostas determinísticas). A API aponta para ele via `NOMINATIM_URL`, `PHOTON_URL` e `OSRM_URL`; sem essas variáveis, usa os serviços públicos.
 - O smoke test cria os próprios dados de teste ("ZZ Teste", "ZZ Teste Rota 1–3") e passa num banco vazio.

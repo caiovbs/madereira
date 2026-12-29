@@ -12,8 +12,11 @@ Arquivos: [`backend/Dockerfile`](../backend/Dockerfile), [`backend/prisma/schema
 | 1. Base Alpine | 730 MB | −88 MB | 167 MB |
 | 2. Migrations em outra imagem | 498 MB | −232 MB | 114 MB |
 | 3. Limpeza do `node_modules` | **339 MB** | −159 MB | **79 MB** |
+| Depois: troca para o Node 24.24.0 | 336 MB | −3 MB | 78 MB |
 
-As outras imagens da stack: `migrate` com 446 MB (116 MB comprimida) e `web` com 93 MB (25 MB comprimida).
+Os passos 0 a 3 foram medidos com o Node 22, e os exemplos abaixo mostram as tags daquela época. A troca de versão está em [Versão do Node](#versão-do-node).
+
+As outras imagens da stack: `migrate` com 443 MB (115 MB comprimida) e `web` com 93 MB (25 MB comprimida).
 
 **Como ler os números.** O "tamanho em disco" é a coluna `DISK USAGE` do `docker images`. Com o containerd, usado aqui, ela soma o conteúdo comprimido e o descompactado: 79 MB + 260 MB = 339 MB. Quem envia ou baixa a imagem de um registro transfere só a parte comprimida. Outra instalação do Docker pode mostrar um número diferente para a mesma imagem, então só compare medidas feitas na mesma máquina.
 
@@ -106,11 +109,11 @@ Mesmo só com dependências de produção, sobravam arquivos que a API nunca abr
 
 ## O que não funcionou
 
-**Apagar npm e yarn da base.** O ganho foi zero, porque eles estão numa camada da `node:22-alpine`. Dá para repetir a experiência:
+**Apagar npm e yarn da base.** O ganho foi zero, porque eles estão numa camada da imagem base do Node. Dá para repetir a experiência:
 
 ```bash
 printf 'FROM madereira-api:local\nUSER root\nRUN rm -rf /usr/local/lib/node_modules /opt/yarn*\n' | docker build -t teste-camadas -
-docker images   # as duas imagens aparecem com 339 MB
+docker images   # as duas imagens aparecem com o mesmo tamanho
 docker rmi teste-camadas
 ```
 
@@ -129,16 +132,29 @@ Medido com um processo Node simples na mesma imagem:
 
 **Limite atual:** a API encerra rápido, mas ainda não de forma graciosa. Ela não chama `app.enableShutdownHooks()`, então o NestJS não executa o `onModuleDestroy` (que desconecta o Prisma) ao receber o sinal, e requisições em andamento podem ser cortadas.
 
+## Versão do Node
+
+As imagens passaram do Node 22 para o **24.24.0**. O motivo foi suporte e segurança, não tamanho: a linha 22 deixa de receber correções em abril de 2027 e a 24, em abril de 2028.
+
+A versão agora é exata (`node:24.24.0-alpine`, em vez de `node:22-alpine`):
+
+- **Vantagem:** CI, imagens e quem usa o `.nvmrc` rodam a mesma versão, e a troca aparece num commit. Com a tag genérica, o Docker reaproveita a base já baixada: a imagem local tinha ficado na 22.23.5 quando a 22.24.0, com correções de segurança, já existia.
+- **Custo:** nada se atualiza sozinho. A cada versão de segurança é preciso mudar três lugares: `.nvmrc`, `backend/Dockerfile` e `frontend/Dockerfile`.
+
+A tag exata fixa o Node, mas não o sistema: ela pode ser republicada com uma Alpine mais nova. `docker build --pull` busca a publicação atual.
+
+**Por que não o Node 26:** ele teve uma falha crítica no `JSON.parse()` ([CVE-2026-143945](https://nodejs.org/en/blog/vulnerability/december-2026-json-parse-vulnerability)), corrigida na 26.15.1. As linhas 22 e 24 não foram afetadas. A versão corrigida seria uma opção, mas o Prisma 6 e o NestJS 11 não foram testados nela aqui.
+
 ## O que sobrou na imagem
 
-Dos 260 MB descompactados:
+Dos 258 MB descompactados (Node 24):
 
 | Parte | Tamanho |
 |---|---|
-| Base `node:22-alpine` (o binário do Node é a maior parte) | ~178 MB |
+| Base `node:24.24.0-alpine` (o binário do Node é a maior parte) | ~182 MB |
 | `node_modules` | 71 MB |
-| `openssl` | 7 MB |
 | Código da API (`dist`) | 4 MB |
+| `openssl` | 1 MB |
 
 O código e as dependências já são a menor parte. Para ir além seria preciso trocar a base, por exemplo por uma distroless, que não tem shell nem gerenciador de pacotes. Isso dificulta entrar no container para investigar problemas e exigiria reavaliar o alvo da engine do Prisma. Não foi testado.
 
@@ -157,7 +173,7 @@ docker history madereira-api:local
 docker run --rm --entrypoint sh madereira-api:local -c "du -sm /app/* /usr/local/bin/node"
 ```
 
-Reduzir só vale se a aplicação continuar funcionando. Após os três passos, a stack completa foi testada localmente: as 2 migrations foram aplicadas, o seed rodou e o smoke test passou (62 de 62 verificações) pelo proxy do Caddy, com os serviços de mapa simulados.
+Reduzir só vale se a aplicação continuar funcionando. Após os três passos, e de novo com o Node 24, a stack completa foi testada localmente: as 2 migrations foram aplicadas, o seed rodou e o smoke test passou (62 de 62 verificações) pelo proxy do Caddy, com os serviços de mapa simulados.
 
 ## Resumo
 

@@ -26,7 +26,7 @@ madereira/
 
 ## Rodando localmente
 
-**Pré-requisitos:** Node.js 22+ e Docker.
+**Pré-requisitos:** Node.js 24+ (versão exata no [`.nvmrc`](.nvmrc)) e Docker.
 
 **1. Banco de dados**
 
