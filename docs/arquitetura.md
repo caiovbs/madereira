@@ -30,7 +30,7 @@ madereira/
 
 ## Banco de dados (local)
 - **Postgres 16 via Docker Compose** (`docker-compose.yml` na raiz), porta 5432, user/db `madeireira`, volume persistente. Subir com `docker compose up -d`.
-- `.env` do backend: `DATABASE_URL=postgresql://madeireira:madeireira@localhost:5432/madeireira?schema=public`.
+- `.env` do backend: `DATABASE_URL=postgresql://madeireira:madeireira@127.0.0.1:5432/madeireira?schema=public`.
 - **Notas de ambiente:** Node **24.16** (Prisma exige 20.19+/22+); Prisma fixado na **6.19.3** (`url` fica no schema, apesar do aviso da extensão v7 do VSCode — o CLI exige). `prisma dev` foi descartado (frágil: versão de Node, porta variável, conexão caía). Se o `docker` não estiver no PATH da sessão, usar a pasta `C:\Program Files\Docker\Docker\resources\bin` (contém `docker` e `docker-credential-desktop`).
 - Recursos avançados adiados p/ migration manual depois: `pg_trgm` (busca tolerante), índices parciais. Colunas calculadas (margem/subtotais) ficam no serviço, não no banco.
 
