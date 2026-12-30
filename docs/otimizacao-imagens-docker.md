@@ -16,7 +16,7 @@ Arquivos: [`backend/Dockerfile`](../backend/Dockerfile), [`backend/prisma/schema
 
 Os passos 0 a 3 foram medidos com o Node 22, e os exemplos abaixo mostram as tags daquela época. A troca de versão está em [Versão do Node](#versão-do-node).
 
-As outras imagens da stack: `migrate` com 443 MB (115 MB comprimida) e `web` com 93 MB (25 MB comprimida).
+As outras imagens da stack: `migrate` com 443 MB (115 MB comprimida) e `web` com 31 MB (9 MB comprimida; era 93 MB com o Caddy, ver [Front](#front-de-caddy-para-nginx)).
 
 **Como ler os números.** O "tamanho em disco" é a coluna `DISK USAGE` do `docker images`. Com o containerd, usado aqui, ela soma o conteúdo comprimido e o descompactado: 79 MB + 260 MB = 339 MB. Quem envia ou baixa a imagem de um registro transfere só a parte comprimida. Outra instalação do Docker pode mostrar um número diferente para a mesma imagem, então só compare medidas feitas na mesma máquina.
 
@@ -144,6 +144,30 @@ A versão agora é exata (`node:24.24.0-alpine`, em vez de `node:22-alpine`):
 A tag exata fixa o Node, mas não o sistema: ela pode ser republicada com uma Alpine mais nova. `docker build --pull` busca a publicação atual.
 
 **Por que não o Node 26:** ele teve uma falha crítica no `JSON.parse()` ([CVE-2026-143945](https://nodejs.org/en/blog/vulnerability/december-2026-json-parse-vulnerability)), corrigida na 26.15.1. As linhas 22 e 24 não foram afetadas. A versão corrigida seria uma opção, mas o Prisma 6 e o NestJS 11 não foram testados nela aqui.
+
+## Front: de Caddy para Nginx
+
+Troca feita como estudo em 30/12/2026. Medido na mesma stack local, com 50 pedidos simultâneos:
+
+| | Caddy 2 | Nginx, 1ª versão | Nginx, final |
+|---|---|---|---|
+| Imagem (comprimida) | 93,1 MB (25,1) | 30,6 MB (8,6) | **31,1 MB (8,9)** |
+| Memória ociosa / após a carga (limite: 64 MB) | 31 / 60 MB | 5 / 5 MB | **5 / 5 MB** |
+| JS principal: pedidos por segundo | 262 | 160 | **691** |
+| JS principal: bytes enviados | 243 KB | 273 KB | **230 KB** |
+| `/api/health`: pedidos por segundo | 1667 | 2476 | **2510** |
+| Usuário do processo | `root` | `nginx` | `nginx` |
+
+A vazão é de uma execução cada, num computador de desenvolvimento: serve para comparar, não para prever a VM.
+
+O que a troca ensinou:
+
+- **Comprimir no build:** a 1ª versão perdia do Caddy porque recomprimia o JS a cada pedido. Com o `.gz` pronto (`gzip_static`), custa 0,5 MB de imagem.
+- **IP da API:** o Nginx resolve o nome uma vez, na partida. Com `resolver` e `server ... resolve`, acompanhou a API recriada com outro IP, sem reiniciar.
+- **Prefixo:** a barra final em `proxy_pass http://api/;` é o que tira o `/api`.
+- **Sem root:** exige porta acima de 1024 (8080) e PID e temporários em `/tmp`.
+- **Arquivo que falta em `/assets`:** agora é 404. A configuração do Caddy devolvia o `index.html` com cache de um ano no lugar.
+- **O que se perdeu:** certificado HTTPS automático e compressão zstd.
 
 ## O que sobrou na imagem
 

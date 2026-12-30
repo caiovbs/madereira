@@ -15,7 +15,7 @@
 
 | Entrada | Desenvolvimento | Stack de produção (`deploy/`) |
 |---|---|---|
-| Web | Vite na porta 5173 | Caddy, HTTP, única porta publicada (`WEB_PORT`, padrão 80) |
+| Web | Vite na porta 5173 | Nginx, HTTP, única porta publicada (`WEB_PORT`, padrão 80) |
 | API | porta 3000, só nesta máquina (`HOST` abre para a rede) | só pelo proxy `/api/*` |
 | Swagger (`/docs`) | aberto | desligado (`NODE_ENV=production`) |
 | Postgres | porta 5432 só em `127.0.0.1`, com senha pública no repo | sem porta publicada |
@@ -37,7 +37,7 @@ A API também faz chamadas de saída: ver [Dados que saem](#dados-que-saem).
 | 9 | Entrada inválida ou campos extras | `ValidationPipe` global com `whitelist`; limites de valor nos DTOs | Mitigado |
 | 10 | XSS | React escapa o texto; não há `dangerouslySetInnerHTML`, e o único HTML montado à mão (pinos do mapa) recebe só constantes e números. Sem Content-Security-Policy. Um script injetado conseguiria ler o token, que fica no `localStorage` | Mitigado em parte |
 | 11 | Requisições simultâneas corrompem estoque ou caixa | Troca de status e baixa condicionais na mesma transação ([concorrencia.md](concorrencia.md)), cobertas pelo smoke test | Mitigado |
-| 12 | Fuga do container | A API roda como usuário `node`, sem o CLI do Prisma na imagem. O Caddy roda como `root` | Mitigado em parte |
+| 12 | Fuga do container | A API roda como usuário `node`, sem o CLI do Prisma na imagem, e o Nginx como `nginx`. Migrations rodam como `node`; o Postgres segue a imagem oficial. Sem `read_only` nem `cap_drop` no Compose | Mitigado em parte |
 | 13 | Segredo publicado no repositório, que é público | `.env` no `.gitignore` e no `.dockerignore` do backend; o Compose de produção não sobe sem `DB_PASSWORD` e as variáveis do login. O login do `backend/.env.example` é público e a API o recusa em produção. Sem varredura de segredos no CI | Mitigado em parte |
 | 14 | Dado pessoal no log | Em erro inesperado, a mensagem original vai para o log da API, e a do Prisma pode incluir os valores da consulta. Senha e token não são registrados | Aceito com dados fictícios |
 

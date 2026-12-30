@@ -23,7 +23,7 @@
 ## Desenho
 
 - **Uma `t3.micro`** (elegível nos dois modelos), Ubuntu 24.04, 20 GB gp3.
-- **Docker Compose** na VM: Postgres, API (NestJS) e Caddy servindo o front e fazendo proxy de `/api` → API.
+- **Docker Compose** na VM: Postgres, API (NestJS) e Nginx servindo o front e fazendo proxy de `/api` → API.
 - Acesso **só do seu IP** (security group), HTTP na porta 80, sem domínio/HTTPS. Só dados fictícios ([SECURITY.md](SECURITY.md#decisões)).
 - Sem Elastic IP, snapshots, RDS ou load balancer (tudo isso custa).
 - **Alerta de orçamento de US$ 1** (gratuito).
@@ -119,13 +119,13 @@ output "url" { value = "http://${aws_instance.app.public_ip}" }
 
 ## Containers
 
-Implementados e testados localmente (build, migrations, seed e smoke test passando pelo proxy do Caddy). O job `Docker` do CI builda as duas imagens em todo PR.
+Implementados e testados localmente (build, migrations, seed e smoke test passando pelo proxy do Nginx). O job `Docker` do CI builda as duas imagens em todo PR.
 
 | Arquivo | O que faz |
 |---|---|
 | [`backend/Dockerfile`](../backend/Dockerfile) | `node:24.24.0-alpine`, com dois alvos. **`runtime`** (padrão): só a API (`node dist/main`), sem o CLI do Prisma, como usuário `node`, com healthcheck em `/health`; o `node_modules` passa por `npm prune --omit=dev --omit=optional --omit=peer` e por uma limpeza dos runtimes do Prisma que não usamos, source maps, `.d.ts` e markdown. **`migrate`**: só o CLI do Prisma (versão do lockfile) + `prisma/`, roda `prisma migrate deploy` e sai. |
-| [`frontend/Dockerfile`](../frontend/Dockerfile) | Build do Vite com `VITE_API_URL=/api` e imagem final `caddy:2-alpine` com o build em `/srv`. |
-| [`frontend/Caddyfile`](../frontend/Caddyfile) | Embutido na imagem do front. Faz proxy de `/api/*` para `api:3000` (tirando o prefixo), fallback de SPA para `index.html`, gzip/zstd e cache longo em `/assets/*`. |
+| [`frontend/Dockerfile`](../frontend/Dockerfile) | Build do Vite com `VITE_API_URL=/api` e imagem final `nginx:1.30.9-alpine-slim`, sem root, com o build já comprimido em `/srv`. |
+| [`frontend/nginx.conf`](../frontend/nginx.conf) | Embutido na imagem do front. Faz proxy de `/api/*` para `api:3000` (tirando o prefixo), fallback de SPA para `index.html`, gzip e cache longo em `/assets/*`. Não emite certificado: HTTPS exigiria o certbot ou outro proxy na frente. |
 | [`deploy/docker-compose.prod.yml`](../deploy/docker-compose.prod.yml) | `db` (Postgres 16 alpine, sem porta exposta, ajustado para pouca RAM), `migrate` (roda uma vez e sai), `api` (sobe só depois do `migrate` terminar com sucesso; `init: true` para desligar limpo) e `web`. Só a porta do `web` é publicada (`WEB_PORT`, padrão 80). Tem limites de memória e espera o banco/API ficarem saudáveis. |
 | [`deploy/.env.example`](../deploy/.env.example) | `DB_PASSWORD` e o login (`AUTH_USER`, `AUTH_PASSWORD_HASH`, `JWT_SECRET`), obrigatórios, `WEB_PORT`, `API_IMAGE`/`MIGRATE_IMAGE`/`WEB_IMAGE` (para usar imagens de um registro no lugar do build local) e as opcionais da Rota do dia. |
 
