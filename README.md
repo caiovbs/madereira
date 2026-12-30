@@ -4,7 +4,7 @@ App web de gestão para madeireira: estoque, vendas/orçamentos, compras, pátio
 
 O ciclo central do MVP: **cadastrar madeira → orçar/vender → baixar estoque → preparar no pátio → entregar → receber**. Ao fechar uma venda, o sistema baixa o estoque, gera as tarefas do pátio, cria a entrega e lança o valor no financeiro, tudo numa única transação.
 
-> **Status:** em desenvolvimento, só para estudo. O backend tem todos os módulos do MVP e o frontend já consome a API em todas as telas. Há CI no GitHub Actions (lint, typecheck, build, migrations e um smoke test do fluxo completo pela API). Há login de um usuário só. Ainda faltam testes automatizados de verdade (hoje só o smoke test cobre o fechamento de venda). O deploy na AWS está só planejado ([docs/deploy-aws.md](docs/deploy-aws.md)).
+> **Status:** em desenvolvimento, só para estudo. O backend tem todos os módulos do MVP e o frontend já consome a API em todas as telas. Há CI no GitHub Actions (lint, typecheck, build, migrations e um smoke test do fluxo completo, também na stack de produção) e as imagens são publicadas no GHCR. Há login de um usuário só. Ainda faltam testes automatizados de verdade (hoje só o smoke test cobre o fechamento de venda). O deploy na AWS está só planejado ([docs/deploy-aws.md](docs/deploy-aws.md)).
 
 ## Stack
 
