@@ -45,7 +45,7 @@ export function EstoquePage() {
         </div>
         <label className="search-field"><Search size={16} /><input placeholder="Buscar produto" value={search} onChange={(e) => setSearch(e.target.value)} /></label>
       </div>
-      <table className="data-table">
+      <div className="table-scroll"><table className="data-table">
         <thead><tr><th>Produto</th><th className="number">Qtd.</th><th className="number">Mín.</th><th className="number">Custo</th><th className="number">Preço</th><th className="number">Margem</th><th /></tr></thead>
         <tbody>
           {list.isLoading && <tr><td colSpan={7} className="empty-state">Carregando…</td></tr>}
@@ -65,7 +65,7 @@ export function EstoquePage() {
             </td>
           </tr>)}
         </tbody>
-      </table>
+      </table></div>
     </section>
     <ProdutoDialog produto={editing} onClose={() => setEditing(null)} />
     <EntradaDialog produto={entrada} onClose={() => setEntrada(null)} />

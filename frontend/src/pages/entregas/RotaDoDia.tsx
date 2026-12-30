@@ -34,6 +34,17 @@ function Enquadrar({ pontos, chave }: { pontos: [number, number][]; chave: strin
   return null
 }
 
+/** O Leaflet só recalcula o tamanho quando a janela muda; aqui, quando o próprio contêiner muda. */
+function AjustarTamanho() {
+  const map = useMap()
+  useEffect(() => {
+    const observer = new ResizeObserver(() => map.invalidateSize())
+    observer.observe(map.getContainer())
+    return () => observer.disconnect()
+  }, [map])
+  return null
+}
+
 function CliqueNoMapa({ ativo, onClique }: { ativo: boolean; onClique: (lat: number, lng: number) => void }) {
   useMapEvents({ click: (e) => ativo && onClique(e.latlng.lat, e.latlng.lng) })
   return null
@@ -106,6 +117,7 @@ export function RotaDoDia() {
         {rota.isFetching && <p className="rota-carregando">{r ? 'Atualizando rota…' : 'Localizando endereços e calculando a rota…'}</p>}
         <MapContainer center={[-23.1857, -46.8978]} zoom={12} className="rota-mapa" scrollWheelZoom>
           <TileLayer attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' url="https://tile.openstreetmap.org/{z}/{x}/{y}.png" />
+          <AjustarTamanho />
           {r && <>
             <Enquadrar pontos={pontos} chave={chave} />
             <CliqueNoMapa ativo={!!posicionando} onClique={(lat, lng) => { if (posicionando) atualizarPosicao(posicionando, lat, lng); setPosicionando(null) }} />

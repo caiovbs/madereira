@@ -114,7 +114,7 @@ export function VendaEditorPage() {
 
       <section className="panel table-panel">
         {!readOnly && <div className="table-toolbar"><ProdutoSearch produtos={produtos} onPick={add} /></div>}
-        <table className="data-table">
+        <div className="table-scroll"><table className="data-table">
           <thead><tr><th>Produto</th><th className="number">Qtd.</th><th className="number">Unitário</th><th className="number">Subtotal</th><th /></tr></thead>
           <tbody>
             {itens.length === 0 && <tr><td colSpan={5} className="empty-state">Nenhum item. Busque um produto acima para começar a lista.</td></tr>}
@@ -139,7 +139,7 @@ export function VendaEditorPage() {
               </tr>
             })}
           </tbody>
-        </table>
+        </table></div>
       </section>
     </div>
 

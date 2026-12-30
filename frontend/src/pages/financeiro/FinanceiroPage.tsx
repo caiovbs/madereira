@@ -74,7 +74,7 @@ function Overview({ saldo, aReceber, aPagar, realizados }: { saldo: number; aRec
 function Titulos({ title, action, rows, onBaixa, pending }: { title: string; action: string; rows: Lancamento[]; onBaixa: (id: string) => void; pending: boolean }) {
   const ordered = [...rows].sort((a, b) => (a.vencimento ?? '9').localeCompare(b.vencimento ?? '9'))
   return <section className="panel table-panel"><div className="table-toolbar"><h2 style={{ margin: 0, fontSize: 15 }}>{title}</h2><strong>{formatCurrency(sum(rows))}</strong></div>
-    <table className="data-table"><thead><tr><th>Origem</th><th>Vencimento</th><th className="number">Valor</th><th>Status</th><th /></tr></thead><tbody>
+    <div className="table-scroll"><table className="data-table"><thead><tr><th>Origem</th><th>Vencimento</th><th className="number">Valor</th><th>Status</th><th /></tr></thead><tbody>
       {ordered.length === 0 && <tr><td colSpan={5} className="empty-state">Nenhum título em aberto.</td></tr>}
       {ordered.map((l) => { const vencido = isOverdue(l.vencimento); return <tr key={l.id}>
         <td className="table-primary">{l.descricao}</td>
@@ -83,7 +83,7 @@ function Titulos({ title, action, rows, onBaixa, pending }: { title: string; act
         <td><StatusBadge tone={vencido ? 'danger' : 'warning'}>{vencido ? 'Vencido' : 'Em aberto'}</StatusBadge></td>
         <td className="table-actions"><button className="button button-secondary" type="button" disabled={pending} onClick={() => onBaixa(l.id)}>{action}</button></td>
       </tr> })}
-    </tbody></table></section>
+    </tbody></table></div></section>
 }
 
 function Caixa({ saldo, rows }: { saldo: number; rows: Lancamento[] }) {
@@ -92,7 +92,7 @@ function Caixa({ saldo, rows }: { saldo: number; rows: Lancamento[] }) {
   let corrente = saldo
   const withBalance = ordered.map((l) => { const atual = corrente; corrente -= sinal(l); return { l, atual } })
   return <section className="panel table-panel"><div className="table-toolbar"><h2 style={{ margin: 0, fontSize: 15 }}>Extrato de caixa</h2><strong>Saldo: {formatCurrency(saldo)}</strong></div>
-    <table className="data-table"><thead><tr><th>Data</th><th>Descrição</th><th className="number">Entrada</th><th className="number">Saída</th><th className="number">Saldo</th></tr></thead><tbody>
+    <div className="table-scroll"><table className="data-table"><thead><tr><th>Data</th><th>Descrição</th><th className="number">Entrada</th><th className="number">Saída</th><th className="number">Saldo</th></tr></thead><tbody>
       {withBalance.length === 0 && <tr><td colSpan={5} className="empty-state">Nenhuma movimentação no caixa.</td></tr>}
       {withBalance.map(({ l, atual }) => <tr key={l.id}>
         <td>{formatDate(l.dataRealizado)}</td><td>{l.descricao}</td>
@@ -100,7 +100,7 @@ function Caixa({ saldo, rows }: { saldo: number; rows: Lancamento[] }) {
         <td className="number negative">{l.sentido === 'saida' ? formatCurrency(l.valor) : '—'}</td>
         <td className="number">{formatCurrency(atual)}</td>
       </tr>)}
-    </tbody></table></section>
+    </tbody></table></div></section>
 }
 
 function FinanceCard({ label, value, detail, tone }: { label: string; value: string; detail: string; tone: string }) {
