@@ -150,3 +150,10 @@ vite.config.ts.timestamp-*
 
 # Claude Code local instructions (AWS Agent Toolkit rules)
 CLAUDE.local.md
+
+# Terraform: o estado e as variáveis podem conter dados sensíveis
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+*.tfvars

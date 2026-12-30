@@ -1,0 +1,54 @@
+#!/bin/bash
+# Roda uma vez, como root, na primeira partida da VM. Log: /var/log/cloud-init-output.log
+set -euo pipefail
+
+# Primeiro o desligamento automático: vale mesmo que algo abaixo falhe.
+cat > /etc/systemd/system/desligar.service <<'FIM'
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/systemctl poweroff
+FIM
+cat > /etc/systemd/system/desligar.timer <<'FIM'
+[Timer]
+OnBootSec=${horas_ligada}h
+[Install]
+WantedBy=timers.target
+FIM
+systemctl daemon-reload
+systemctl enable --now desligar.timer
+
+# Folga para a memória de 1 GB.
+fallocate -l 1G /swapfile
+chmod 600 /swapfile
+mkswap /swapfile
+swapon /swapfile
+echo '/swapfile none swap sw 0 0' >> /etc/fstab
+
+export DEBIAN_FRONTEND=noninteractive
+apt-get -o DPkg::Lock::Timeout=300 update
+apt-get -o DPkg::Lock::Timeout=300 install -y --no-install-recommends docker.io docker-compose-v2
+systemctl enable --now docker
+
+mkdir -p /opt/madereira
+cd /opt/madereira
+echo '${compose}' | base64 -d > docker-compose.yml
+
+# As senhas do banco e do token são sorteadas aqui e não saem da VM.
+umask 077
+cat > .env <<FIM
+DB_PASSWORD=$(openssl rand -hex 16)
+JWT_SECRET=$(openssl rand -hex 32)
+AUTH_USER=${auth_user}
+AUTH_PASSWORD_HASH=${auth_password_hash}
+API_IMAGE=ghcr.io/caiovbs/madereira-api:${imagem_tag}
+MIGRATE_IMAGE=ghcr.io/caiovbs/madereira-migrate:${imagem_tag}
+WEB_IMAGE=ghcr.io/caiovbs/madereira-web:${imagem_tag}
+FIM
+
+for tentativa in 1 2 3 4 5; do
+  docker compose pull && break
+  [ "$tentativa" -lt 5 ] || exit 1
+  sleep 10
+done
+docker compose up -d --no-build
+echo "App no ar."
