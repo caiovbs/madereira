@@ -112,12 +112,12 @@ Foi extraído do frontend e publicado como artifact no claude.ai: **https://clau
 
 ### Plano de deploy (detalhes em `docs/deploy-aws.md`)
 
-**O Terraform está escrito em `infra/` e testado sem AWS; nada foi criado na conta ainda.**
+**O Terraform de `infra/` foi testado na AWS em 30/12/2026 (`apply`, login e `destroy`). Na conta ficou só o alerta de gasto.**
 
 - **`infra/app`:** rede, firewall (só a porta 80, só para o IP do usuário), SSM no lugar do SSH e uma `t3.micro` com 10 GB, em `us-east-2`. A VM se monta sozinha com as imagens do GHCR e se apaga depois de 4 h.
 - **`infra/alerta`:** alerta de gasto, separado para sobreviver ao `destroy`.
-- **Estado local**, fora do git. O Terraform 1.17.3 foi instalado pelo `winget`.
-- **Falta:** `plan`, primeiro `apply` e `destroy`, cada um só com um sim do usuário.
+- **Estado local**, fora do git. O de `infra/alerta` está em uso: não apagar. O Terraform 1.17.3 foi instalado pelo `winget`.
+- **Falta testar:** o desligamento sozinho depois de 4 h, o terminal pelo SSM e o seed na VM. Cada `plan`, `apply` e `destroy` só com um sim do usuário.
 
 ## Backlog sugerido (ainda não iniciado)
 

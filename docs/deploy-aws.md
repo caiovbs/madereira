@@ -1,6 +1,6 @@
 # Deploy na AWS (free tier, para estudo)
 
-> **Status:** Terraform escrito em [`infra/`](../infra), validado sem conta e ensaiado num Ubuntu local. **Nada foi criado na AWS ainda**, nem o `terraform plan` foi rodado.
+> **Status:** testado na AWS em 30/12/2026: `apply`, login pelo navegador e `destroy`. Entre um uso e outro, só o alerta de gasto fica na conta.
 > **Objetivo:** subir o projeto numa única VM da AWS via IaC (Terraform), sem custo, só para estudo — ninguém vai usar.
 
 ## Requisito de custo
@@ -90,7 +90,7 @@ Copy-Item infra/app/terraform.tfvars.example infra/app/terraform.tfvars
 node backend/scripts/gerar-login.mjs meu-usuario   # copie o usuário e o hash para o terraform.tfvars
 terraform -chdir=infra/app init
 
-# Ligar (o app responde alguns minutos depois)
+# Ligar (o app responde uns 7 minutos depois)
 terraform -chdir=infra/app apply -var "meu_ip=$(curl.exe -s https://checkip.amazonaws.com)/32"
 
 # Dados de teste
@@ -102,6 +102,7 @@ node backend/scripts/seed.mjs
 terraform -chdir=infra/app destroy -var "meu_ip=127.0.0.1/32"
 ```
 
+- **Confirme o e-mail do alerta:** depois do `apply` de `infra/alerta`, a AWS manda um pedido de verificação, que pode cair no spam e vale 12 horas. Sem isso, nenhum aviso é enviado. O estado aparece em *Budgets*, no console.
 - **IP mudou?** Repita o `apply`: só a regra do firewall muda.
 - **O app não respondeu?** Abra o terminal com o comando de `terraform -chdir=infra/app output -raw terminal` (exige o [Session Manager plugin](https://docs.aws.amazon.com/systems-manager/latest/userguide/session-manager-working-with-install-plugin.html)) e veja `/var/log/cloud-init-output.log`.
 - **A VM se apagou sozinha?** `apply` cria outra; `destroy` remove o resto.
@@ -111,12 +112,18 @@ terraform -chdir=infra/app destroy -var "meu_ip=127.0.0.1/32"
 
 - `terraform -chdir=infra/app test` usa a AWS simulada e confere acesso, tamanho da VM e desligamento. O job `Terraform` do CI roda isso, `fmt` e `validate` em todo PR.
 - Em 30/12/2026, o script da VM rodou num container Ubuntu 24.04 com systemd: app no ar em 43 s, seed, reinício mantendo os dados e desligamento automático. Só o swap ficou de fora.
-- **Só o primeiro `apply` confirma:** se a conta permite criar a permissão do SSM e o alerta, se o provider aceita a credencial do `aws login` e quanto tempo a `t3.micro` leva para subir.
+
+## Primeiro uso na AWS (30/12/2026)
+
+- **Tempos:** `apply` em 26 s, app respondendo cerca de 7 min depois e `destroy` em 37 s. A VM ficou uns 25 min no ar, menos de US$ 0,01 em créditos pela estimativa.
+- **A conta aceitou tudo:** VM, rede, permissão do SSM e alerta. O provider aceita a credencial do `aws login`.
+- **Acesso:** login certo no navegador; sem login ou com senha errada, 401; Swagger desligado; portas 22, 3000 e 5432 fechadas. Um celular que saía por outro IP não conseguiu entrar.
+- **Depois do `destroy`:** nenhum disco, snapshot, IP, placa de rede ou VPC do projeto; a VM aparece como `terminated` por um tempo, sem custo.
+- **Ainda não testado:** o desligamento sozinho depois de 4 h, o terminal pelo SSM e o seed na VM.
 
 ## Próximos passos
 
-1. `terraform plan` e primeiro `apply`, com o ok do usuário para cada um.
-2. Opcional: deploy pelo GitHub Actions com OIDC, sem chave guardada.
+- Opcional: deploy pelo GitHub Actions com OIDC, sem chave guardada.
 
 ## Fontes
 
