@@ -27,7 +27,7 @@ export function Sidebar() {
     <aside className="app-sidebar">
       <div className="brand">
         <div className="brand-mark"><Layers3 size={19} /></div>
-        <div className="brand-copy"><strong>Madeira Norte</strong><span>Gestão operacional</span></div>
+        <div className="brand-copy"><strong>Madeireira</strong><span>Gestão operacional</span></div>
       </div>
 
       <nav className="side-nav" aria-label="Navegação principal">

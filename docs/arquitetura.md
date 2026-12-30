@@ -17,12 +17,12 @@ madereira/
 ```
 
 ## Backend — organização
-- **Um módulo NestJS por domínio:** `produtos`, `vendas`, `compras`, `patio`, `entregas`, `financeiro`, `cadastros` (clientes/fornecedores/funcionarios/caminhoes/tipos-madeira). `auth` ainda não existe.
+- **Um módulo NestJS por domínio:** `produtos`, `vendas`, `compras`, `patio`, `entregas`, `financeiro`, `cadastros` (clientes/fornecedores/funcionarios/caminhoes/tipos-madeira), `auth`.
 - Cada módulo: `*.controller.ts` (rotas REST) + `*.service.ts` (regra) + `dto/` (validação com class-validator).
 - **Prisma** como camada de dados: um `schema.prisma` único (as 14 entidades), `PrismaService` injetável, migrations versionadas.
 - **Cascatas transacionais** (Fechar venda / Receber compra) em services dedicados usando `prisma.$transaction` — garante atomicidade (RF-X1).
 - **Config/segredos:** `@nestjs/config` + `.env` (local). Em produção, Secrets Manager.
-- **Auth (planejado, não implementado):** login único (RNF-S1) com JWT simples. Ver [SECURITY.md](SECURITY.md). Multiusuário/permissões = v2.
+- **Auth:** login único (RNF-S1) com JWT simples no cabeçalho `Authorization`. Um guard global protege todas as rotas; `@Public()` abre exceção. Ver [SECURITY.md](SECURITY.md#login). Multiusuário/permissões = v2.
 
 ## Frontend — organização
 - `src/pages/` por módulo (espelha a navegação do design), `src/components/` (UI shadcn + componentes próprios), `src/api/` (hooks TanStack Query por recurso).

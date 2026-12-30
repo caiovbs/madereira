@@ -1,7 +1,8 @@
 import { useNavigate } from 'react-router-dom'
-import { Bell, Moon, Plus, Sun } from 'lucide-react'
+import { Bell, LogOut, Moon, Plus, Sun } from 'lucide-react'
 import { useTheme } from 'next-themes'
 import { SearchField } from '@/components/operations'
+import { sair } from '@/lib/auth'
 
 export function Topbar() {
   const navigate = useNavigate()
@@ -18,6 +19,7 @@ export function Topbar() {
           {escuro ? <Sun size={18} /> : <Moon size={18} />}
         </button>
         <button className="icon-button" type="button" title="Notificações" aria-label="Notificações"><Bell size={18} /></button>
+        <button className="icon-button" type="button" title="Sair" aria-label="Sair" onClick={sair}><LogOut size={18} /></button>
         <button className="button button-primary" type="button" onClick={() => navigate('/vendas/nova')}>
           <Plus size={17} />
           Nova venda

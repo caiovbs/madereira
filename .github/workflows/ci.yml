@@ -45,6 +45,8 @@ jobs:
           cache-dependency-path: backend/package-lock.json
 
       - run: npm ci
+      # Login de desenvolvimento, usado pela API e pelos scripts. O DATABASE_URL do job tem precedência.
+      - run: cp .env.example .env
       - run: npx prisma generate
 
       - name: Lint
@@ -73,7 +75,7 @@ jobs:
           node scripts/mock-geo.mjs > mock-geo.log 2>&1 &
           node dist/main > api.log 2>&1 &
           for i in $(seq 1 30); do
-            curl -sf http://localhost:3000/docs > /dev/null && break
+            curl -sf http://localhost:3000/health > /dev/null && break
             sleep 1
           done
           node scripts/seed.mjs
@@ -111,4 +113,7 @@ jobs:
       - name: Build production images
         env:
           DB_PASSWORD: ci-only
+          AUTH_USER: ci-only
+          AUTH_PASSWORD_HASH: ci-only
+          JWT_SECRET: ci-only
         run: docker compose -f deploy/docker-compose.prod.yml build

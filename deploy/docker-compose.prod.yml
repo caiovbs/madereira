@@ -1,5 +1,5 @@
 # Stack de produção (estudo) para uma única VM pequena (t3.micro, 1 GB de RAM).
-#   cp .env.example .env   # e defina DB_PASSWORD
+#   cp .env.example .env   # e defina DB_PASSWORD e o login
 #   docker compose -f docker-compose.prod.yml up -d --build
 # Só a porta do web (Caddy) é publicada; Postgres e API ficam na rede interna do Compose.
 name: madereira
@@ -50,8 +50,13 @@ services:
       - path: .env
         required: false
     environment:
+      # Fixo aqui para o .env não conseguir desligar as travas de produção (Swagger e login de exemplo).
+      NODE_ENV: production
       DATABASE_URL: postgresql://madeireira:${DB_PASSWORD}@db:5432/madeireira?schema=public
       NODE_OPTIONS: --max-old-space-size=256
+      AUTH_USER: ${AUTH_USER:?defina AUTH_USER no deploy/.env}
+      AUTH_PASSWORD_HASH: ${AUTH_PASSWORD_HASH:?defina AUTH_PASSWORD_HASH no deploy/.env}
+      JWT_SECRET: ${JWT_SECRET:?defina JWT_SECRET no deploy/.env}
       # O front chama /api na mesma origem: nenhuma outra precisa de CORS.
       CORS_ORIGINS: ""
     depends_on:
