@@ -1,7 +1,7 @@
 # Stack de produção (estudo) para uma única VM pequena (t3.micro, 1 GB de RAM).
 #   cp .env.example .env   # e defina DB_PASSWORD e o login
 #   docker compose -f docker-compose.prod.yml up -d --build
-# Só a porta do web (Caddy) é publicada; Postgres e API ficam na rede interna do Compose.
+# Só a porta do web (Nginx) é publicada; Postgres e API ficam na rede interna do Compose.
 name: madereira
 
 services:
@@ -71,7 +71,7 @@ services:
     build: ../frontend
     restart: unless-stopped
     ports:
-      - "${WEB_PORT:-80}:80"
+      - "${WEB_PORT:-80}:8080"
     depends_on:
       api:
         condition: service_healthy

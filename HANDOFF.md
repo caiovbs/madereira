@@ -119,7 +119,7 @@ Foi extraído do frontend e publicado como artifact no claude.ai: **https://clau
 - **Na VM, via Docker Compose (`deploy/docker-compose.prod.yml`):**
   - Postgres sem porta exposta;
   - API buildada pelo `backend/Dockerfile` (node:24.24.0-alpine com openssl); as migrations rodam antes, no serviço `migrate`;
-  - `web`: Caddy servindo o build do front (feito com `VITE_API_URL=/api`) e fazendo proxy de `/api/*` → `api:3000`.
+  - `web`: Nginx servindo o build do front (feito com `VITE_API_URL=/api`) e fazendo proxy de `/api/*` → `api:3000`.
 - **Fluxo:** `terraform apply -var meu_ip=$(curl -s ifconfig.me)/32 -var email=...`, depois SSH, `git clone`, criar `.env` com `DB_PASSWORD` e o login e rodar `docker compose ... up -d --build`. **Rodar `terraform destroy` ao terminar de estudar.**
 - **A fazer:**
   - instalar o Terraform (ainda não está na máquina);
@@ -139,4 +139,3 @@ Foi extraído do frontend e publicado como artifact no claude.ai: **https://clau
 4. Criar a skill `/novo-modulo`, que gera um módulo Nest no padrão do projeto.
 5. Testes do fechamento de venda no jest. Opcional: `commitlint` + `husky` e uma Action para validar o título dos PRs.
 6. Tipar os repositórios do Prisma e voltar as regras `no-unsafe-*` para `error`.
-7. Trocar o Caddy pelo Nginx, como estudo: `proxy_pass`, `try_files` e cache, comparando tamanho da imagem, memória e configuração. Só o `frontend/Dockerfile` e o arquivo de configuração mudam; a API não depende do proxy, desde que ele tire o prefixo `/api` e repasse o cabeçalho `Authorization`. O Nginx não emite certificado HTTPS sozinho, como o Caddy faz.

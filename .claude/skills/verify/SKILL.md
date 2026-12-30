@@ -21,7 +21,7 @@ para parar o processo; não o encerre.
 Sobe as imagens de produção em http://localhost:8088:
 
 ```bash
-bash .claude/skills/verify/full.sh up      # build, seed e smoke via Caddy
+bash .claude/skills/verify/full.sh up      # build, seed e smoke via Nginx
 bash .claude/skills/verify/full.sh logs    # se algo falhar, antes do down
 bash .claude/skills/verify/full.sh down    # sempre, ao terminar
 ```
