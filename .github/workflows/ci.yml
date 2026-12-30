@@ -201,7 +201,7 @@ jobs:
   publish:
     name: Publish
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: [backend, frontend, docker]
+    needs: [backend, frontend, terraform, docker]
     runs-on: ubuntu-latest
     permissions:
       packages: write
