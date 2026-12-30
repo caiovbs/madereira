@@ -6,6 +6,7 @@ App de gestão de madeireira, só para estudo. Visão geral e como subir: `READM
   `controllers/`, `dto/`, `use-cases/`, `services/`, `repositories/` e `models/`
 - `frontend/`: React + Vite. Telas em `src/pages/`, chamadas à API em `src/api/`
 - `deploy/`: stack de produção em Docker Compose
+- `infra/`: Terraform da AWS (`plan`, `apply` e `destroy` só com permissão do usuário)
 - `docs/`: requisitos, modelo de dados, design, arquitetura, `SECURITY.md` e `concorrencia.md`
 
 ## Comandos

@@ -1,6 +1,6 @@
 # Deploy na AWS (free tier, para estudo)
 
-> **Status:** plano, ainda não implementado nem testado. Nada aqui foi rodado (`terraform plan`, build das imagens).
+> **Status:** Terraform escrito em [`infra/`](../infra), validado sem conta e ensaiado num Ubuntu local. **Nada foi criado na AWS ainda**, nem o `terraform plan` foi rodado.
 > **Objetivo:** subir o projeto numa única VM da AWS via IaC (Terraform), sem custo, só para estudo — ninguém vai usar.
 
 ## Requisito de custo
@@ -8,114 +8,38 @@
 - **Nenhum real do bolso.** O teto absoluto são os **US$ 100 de créditos** do plano Free da AWS (conta da nova experiência, `us-east-2`), válidos até **24/05/2027**. Nunca ultrapassar, nunca fazer upgrade para o plano pago.
 - **Gastar o mínimo possível desses créditos:**
   - preferir o que é grátis (GitHub Actions, GHCR, CodeDeploy para EC2, cotas sempre gratuitas);
-  - desligar a EC2 quando não estiver em uso e rodar `terraform destroy` quando não precisar mais;
+  - rodar `terraform destroy` ao fim de cada sessão de estudo;
   - evitar serviços com custo fixo por hora: NAT Gateway, ALB, Elastic IP ocioso, RDS ligado à toa.
 - **Antes de criar ou alterar qualquer recurso:** estimar o custo em créditos (por mês e até 24/05/2027) e revisar o `terraform plan`.
 - **Referência de ritmo:** US$ 100 em 6 meses ≈ US$ 16/mês. Os alertas do AWS Budgets devem avisar bem antes disso.
 
-## Free tier: depende da data da conta
+## Free tier desta conta
 
-| Conta criada | O que é grátis |
+A conta é do modelo novo (a partir de 15/07/2025): em vez de horas grátis, há **US$ 100 em créditos**, e a VM desconta deles. No plano Free não há cobrança: ao acabar os créditos ou o prazo, os recursos param. As 750 horas grátis por mês são do modelo antigo e **não valem aqui**.
+
+| Uso | Créditos (estimativa) |
 |---|---|
-| **A partir de 15/07/2025** (plano Free) | US$ 100 em créditos (até US$ 200 com atividades). No plano Free a conta não gera cobrança: ao acabar créditos/prazo, os recursos param. Prazo de 6 meses (nesta conta, até 24/05/2027, conferido no painel "Custo e uso"). Instâncias elegíveis incluem `t3.micro` e `t4g.micro`. |
-| **Antes disso** (free tier legado) | 750 h/mês de `t2.micro`/`t3.micro`, 30 GB de EBS e 750 h de IPv4 público nos primeiros 12 meses. Passou disso, cobra no cartão. |
+| Sessão de 4 h | US$ 0,07 |
+| 20 h por mês | US$ 0,33 por mês |
+| Ligada direto | US$ 12 por mês |
+| Destruída | zero |
+
+Por hora: `t3.micro` US$ 0,0104, IPv4 público US$ 0,005 e disco de 10 GB cerca de US$ 0,001. Confirmar os preços de `us-east-2` antes do primeiro `apply`.
 
 ## Desenho
 
-- **Uma `t3.micro`** (elegível nos dois modelos), Ubuntu 24.04, 20 GB gp3.
-- **Docker Compose** na VM: Postgres, API (NestJS) e Nginx servindo o front e fazendo proxy de `/api` → API.
-- Acesso **só do seu IP** (security group), HTTP na porta 80, sem domínio/HTTPS. Só dados fictícios ([SECURITY.md](SECURITY.md#decisões)).
-- Sem Elastic IP, snapshots, RDS ou load balancer (tudo isso custa).
-- **Alerta de orçamento de US$ 1** (gratuito).
-- State do Terraform local.
+Dois diretórios, cada um com o seu estado local:
 
-## Terraform — `infra/main.tf`
+| Diretório | O que cria | Quando |
+|---|---|---|
+| [`infra/app`](../infra/app) | rede própria, firewall, permissão do SSM e a VM | a cada uso: `apply` e `destroy` |
+| [`infra/alerta`](../infra/alerta) | alerta por e-mail em US$ 1 e US$ 5 no mês | uma vez; fica, porque o custo aparece com horas de atraso |
 
-```hcl
-terraform {
-  required_providers { aws = { source = "hashicorp/aws", version = "~> 5.0" } }
-}
-
-provider "aws" { region = "us-east-2" } # região do projeto; na nova experiência não dá para usar outra
-
-variable "meu_ip" { description = "seu IP público/32" }
-variable "email"  { description = "para o alerta de custo" }
-
-data "aws_ami" "ubuntu" {
-  most_recent = true
-  owners      = ["099720109477"]
-  filter {
-    name   = "name"
-    values = ["ubuntu/images/hvm-ssd-gp3/ubuntu-noble-24.04-amd64-server-*"]
-  }
-}
-
-resource "aws_key_pair" "eu" {
-  key_name   = "madereira"
-  public_key = file("~/.ssh/id_ed25519.pub")
-}
-
-# Só o seu IP acessa: dispensa HTTPS enquanto os dados forem fictícios
-resource "aws_security_group" "app" {
-  name = "madereira"
-  ingress {
-    from_port   = 22
-    to_port     = 22
-    protocol    = "tcp"
-    cidr_blocks = [var.meu_ip]
-  }
-  ingress {
-    from_port   = 80
-    to_port     = 80
-    protocol    = "tcp"
-    cidr_blocks = [var.meu_ip]
-  }
-  egress {
-    from_port   = 0
-    to_port     = 0
-    protocol    = "-1"
-    cidr_blocks = ["0.0.0.0/0"]
-  }
-}
-
-resource "aws_instance" "app" {
-  ami                    = data.aws_ami.ubuntu.id
-  instance_type          = "t3.micro"
-  key_name               = aws_key_pair.eu.key_name
-  vpc_security_group_ids = [aws_security_group.app.id]
-  root_block_device {
-    volume_size = 20 # free tier cobre até 30 GB
-    volume_type = "gp3"
-  }
-  user_data = <<-EOF
-    #!/bin/bash
-    set -e
-    # 1 GB de RAM não aguenta npm ci + build: cria 2 GB de swap
-    fallocate -l 2G /swapfile && chmod 600 /swapfile && mkswap /swapfile && swapon /swapfile
-    echo '/swapfile none swap sw 0 0' >> /etc/fstab
-    curl -fsSL https://get.docker.com | sh
-    usermod -aG docker ubuntu
-  EOF
-  tags = { Name = "madereira" }
-}
-
-resource "aws_budgets_budget" "alerta" {
-  name         = "madereira-1-dolar"
-  budget_type  = "COST"
-  limit_amount = "1"
-  limit_unit   = "USD"
-  time_unit    = "MONTHLY"
-  notification {
-    comparison_operator        = "GREATER_THAN"
-    threshold                  = 1
-    threshold_type             = "ABSOLUTE_VALUE"
-    notification_type          = "ACTUAL"
-    subscriber_email_addresses = [var.email]
-  }
-}
-
-output "url" { value = "http://${aws_instance.app.public_ip}" }
-```
+- **A VM se monta sozinha** ([`iniciar.sh.tftpl`](../infra/app/iniciar.sh.tftpl)): instala o Docker do Ubuntu, sorteia a senha do banco e o `JWT_SECRET`, baixa as imagens do GHCR e sobe o Compose. O Postgres roda nela, em container; RDS custaria outra máquina por hora.
+- **Desligamento automático:** 4 horas depois de cada partida (`horas_ligada`), a VM se desliga e **é apagada com o disco**. A rede e as permissões, que são gratuitas, ficam até o `destroy`.
+- **Acesso:** só a porta 80 e só para o seu IP, sem HTTPS. Só dados fictícios ([SECURITY.md](SECURITY.md#decisões)). Não há porta 22 nem chave SSH: o terminal é pelo SSM.
+- **Alerta sem os créditos:** por padrão o orçamento desconta os créditos, veria sempre zero e nunca avisaria; `include_credit = false` corrige isso.
+- Sem Elastic IP, snapshots, RDS, NAT Gateway ou load balancer (tudo isso custa).
 
 ## Containers
 
@@ -155,36 +79,44 @@ O [CI](../.github/workflows/ci.yml) builda as três imagens em todo PR, sobe a s
 
 ## Uso
 
-```bash
-cd infra
-terraform init
-terraform apply -var meu_ip=$(curl -s ifconfig.me)/32 -var email=voce@exemplo.com
+Todo comando abaixo, menos o `init`, fala com a AWS. No PowerShell:
 
-ssh ubuntu@<ip>
-git clone https://github.com/caiovbs/madereira && cd madereira/deploy
-cp .env.example .env && sed -i "s/^DB_PASSWORD=.*/DB_PASSWORD=$(openssl rand -hex 16)/" .env
-# gera as três linhas do login (pede a senha); cole-as no .env, no lugar das vazias
-docker run --rm -it -v "$PWD/../backend/scripts:/s:ro" node:24.24.0-alpine node /s/gerar-login.mjs meu-usuario
-nano .env   # descomente também API_IMAGE, MIGRATE_IMAGE e WEB_IMAGE
-docker compose -f docker-compose.prod.yml pull
-docker compose -f docker-compose.prod.yml up -d --no-build
+```powershell
+# Uma vez: login na AWS, alerta de gasto e variáveis
+aws login --profile madereira
+terraform -chdir=infra/alerta init
+terraform -chdir=infra/alerta apply -var "email=voce@exemplo.com"
+Copy-Item infra/app/terraform.tfvars.example infra/app/terraform.tfvars
+node backend/scripts/gerar-login.mjs meu-usuario   # copie o usuário e o hash para o terraform.tfvars
+terraform -chdir=infra/app init
 
-# Terminou de estudar:
-terraform destroy
+# Ligar (o app responde alguns minutos depois)
+terraform -chdir=infra/app apply -var "meu_ip=$(curl.exe -s https://checkip.amazonaws.com)/32"
+
+# Dados de teste
+$env:API_URL = "$(terraform -chdir=infra/app output -raw url)/api"
+$env:API_USER = 'meu-usuario'; $env:API_PASSWORD = 'minha-senha'
+node backend/scripts/seed.mjs
+
+# Desligar e apagar tudo, menos o alerta
+terraform -chdir=infra/app destroy -var "meu_ip=127.0.0.1/32"
 ```
 
-## Para não ser cobrado
+- **IP mudou?** Repita o `apply`: só a regra do firewall muda.
+- **O app não respondeu?** Abra o terminal com o comando de `terraform -chdir=infra/app output -raw terminal` (exige o [Session Manager plugin](https://docs.aws.amazon.com/systems-manager/latest/userguide/session-manager-working-with-install-plugin.html)) e veja `/var/log/cloud-init-output.log`.
+- **A VM se apagou sozinha?** `apply` cria outra; `destroy` remove o resto.
+- **Nunca apague o `terraform.tfstate`** com recursos criados: o Terraform esqueceria deles. Ele não vai para o git.
 
-- **`terraform destroy` ao parar de estudar.** Recriar leva ~3 min. Os dados são de teste; `npm run seed` no backend repovoa.
-- **IPv4 público** custa US$ 0,005/h (~US$ 3,60/mês) fora do free tier legado; na conta nova sai dos créditos. Instância destruída = sem IP = sem custo.
-- **Só uma instância:** 750 h/mês cobrem uma ligada 24/7; duas estouram.
-- **IP mudou?** `terraform apply` de novo com o novo `meu_ip`.
-- Conferir **Billing → Free Tier** de vez em quando; o alerta de US$ 1 é a rede de segurança.
+## Testes sem AWS
+
+- `terraform -chdir=infra/app test` usa a AWS simulada e confere acesso, tamanho da VM e desligamento. O job `Terraform` do CI roda isso, `fmt` e `validate` em todo PR.
+- Em 30/12/2026, o script da VM rodou num container Ubuntu 24.04 com systemd: app no ar em 43 s, seed, reinício mantendo os dados e desligamento automático. Só o swap ficou de fora.
+- **Só o primeiro `apply` confirma:** se a conta permite criar a permissão do SSM e o alerta, se o provider aceita a credencial do `aws login` e quanto tempo a `t3.micro` leva para subir.
 
 ## Próximos passos
 
-1. Criar de fato `infra/` (Terraform). Os Dockerfiles e o `deploy/` já existem.
-2. Opcional: deploy automático na VM pelo GitHub Actions. As imagens já são publicadas.
+1. `terraform plan` e primeiro `apply`, com o ok do usuário para cada um.
+2. Opcional: deploy pelo GitHub Actions com OIDC, sem chave guardada.
 
 ## Fontes
 
