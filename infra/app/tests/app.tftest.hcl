@@ -30,6 +30,10 @@ run "nao_gasta_alem_do_previsto" {
     error_message = "Ao se desligar, a VM deve ser apagada com o disco."
   }
   assert {
+    condition     = aws_instance.app.root_block_device[0].volume_size == 10 && aws_instance.app.root_block_device[0].volume_type == "gp3"
+    error_message = "O disco deve ser gp3 de 10 GB."
+  }
+  assert {
     condition     = strcontains(nonsensitive(aws_instance.app.user_data), "OnBootSec=4h")
     error_message = "O desligamento automático deve vir ligado."
   }
