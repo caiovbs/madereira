@@ -30,7 +30,7 @@ export function VendasPage() {
         <div className="filter-group"><select className="filter-button" value={status} onChange={(e) => setStatus(e.target.value as VendaStatus | '')} aria-label="Filtrar por status"><option value="">Todos os status</option><option value="orcamento">Orçamento</option><option value="fechada">Fechada</option><option value="cancelada">Cancelada</option></select></div>
         <label className="search-field"><Search size={16} /><input placeholder="Buscar cliente ou venda" value={search} onChange={(e) => setSearch(e.target.value)} /></label>
       </div>
-      <table className="data-table">
+      <div className="table-scroll"><table className="data-table">
         <thead><tr><th>Nº</th><th>Cliente</th><th>Data</th><th className="number">Total</th><th>Pagamento</th><th>Status</th><th /></tr></thead>
         <tbody>
           {vendas.isLoading && <tr><td colSpan={7} className="empty-state">Carregando…</td></tr>}
@@ -46,7 +46,7 @@ export function VendasPage() {
             <td className="table-actions"><button className="button button-ghost" type="button">{v.status === 'orcamento' ? 'Continuar' : 'Abrir'}</button></td>
           </tr>)}
         </tbody>
-      </table>
+      </table></div>
     </section>
   </div>
 }

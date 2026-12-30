@@ -52,7 +52,7 @@ export function ComprasPage() {
         <div className="filter-group"><select className="filter-button" value={status} onChange={(e) => setStatus(e.target.value as CompraStatus | '')} aria-label="Filtrar por status"><option value="">Todos os status</option><option value="pedido">Pedido</option><option value="recebida">Recebida</option><option value="cancelada">Cancelada</option></select></div>
         <label className="search-field"><Search size={16} /><input placeholder="Buscar fornecedor ou compra" value={search} onChange={(e) => setSearch(e.target.value)} /></label>
       </div>
-      <table className="data-table">
+      <div className="table-scroll"><table className="data-table">
         <thead><tr><th>Nº</th><th>Fornecedor</th><th>Data</th><th className="number">Total</th><th>Pagamento</th><th>Status</th><th /></tr></thead>
         <tbody>
           {compras.isLoading && <tr><td colSpan={7} className="empty-state">Carregando…</td></tr>}
@@ -72,7 +72,7 @@ export function ComprasPage() {
             </>}</td>
           </tr>)}
         </tbody>
-      </table>
+      </table></div>
     </section>
 
     <CompraDialog draft={draft} onClose={() => setDraft(null)} />

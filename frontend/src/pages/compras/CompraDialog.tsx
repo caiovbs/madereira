@@ -52,7 +52,7 @@ export function CompraDialog({ draft, onClose }: { draft: CompraDraft | null; on
     </Field>
     <div className="field"><label>Itens</label><ProdutoSearch produtos={produtos} onPick={add} /></div>
     {itens.length > 0 && <div className="table-panel" style={{ border: '1px solid #e7eeea', borderRadius: 6 }}>
-      <table className="data-table"><thead><tr><th>Produto</th><th className="number">Qtd.</th><th className="number">Custo un.</th><th className="number">Subtotal</th><th /></tr></thead><tbody>
+      <div className="table-scroll"><table className="data-table"><thead><tr><th>Produto</th><th className="number">Qtd.</th><th className="number">Custo un.</th><th className="number">Subtotal</th><th /></tr></thead><tbody>
         {itens.map((l, idx) => <tr key={l.produtoId}>
           <td style={{ height: 52 }}><span className="table-primary">{byId.get(l.produtoId)?.nome ?? 'Produto'}</span></td>
           <td className="number"><input aria-label="Quantidade" type="number" min={1} step={1} style={{ width: 70, textAlign: 'right' }} value={l.quantidade || ''} onChange={(e) => set(idx, { quantidade: e.target.valueAsNumber })} /></td>
@@ -60,7 +60,7 @@ export function CompraDialog({ draft, onClose }: { draft: CompraDraft | null; on
           <td className="number">{formatCurrency((l.quantidade || 0) * (l.custoUnit || 0))}</td>
           <td className="table-actions"><button className="icon-button" type="button" aria-label="Remover item" onClick={() => setItens(itens.filter((_, i) => i !== idx))}><Trash2 size={16} /></button></td>
         </tr>)}
-      </tbody></table>
+      </tbody></table></div>
     </div>}
     <div className="summary-total" style={{ marginTop: 0 }}><span>Total</span><span>{formatCurrency(total)}</span></div>
     {erro && <span className="field-error">{erro}</span>}
