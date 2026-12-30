@@ -1,5 +1,6 @@
 import { createBrowserRouter } from 'react-router-dom'
-import { AppLayout } from '@/components/layout/AppLayout'
+import { RequireAuth } from '@/components/layout/RequireAuth'
+import { LoginPage } from '@/pages/login/LoginPage'
 import { InicioDashboard } from '@/pages/inicio/InicioDashboard'
 import { VendasPage } from '@/pages/vendas/VendasPage'
 import { VendaEditorPage } from '@/pages/vendas/VendaEditorPage'
@@ -14,9 +15,10 @@ import { FuncionariosPage } from '@/pages/cadastros/FuncionariosPage'
 import { CaminhoesPage } from '@/pages/cadastros/CaminhoesPage'
 
 export const router = createBrowserRouter([
+  { path: '/login', element: <LoginPage /> },
   {
     path: '/',
-    element: <AppLayout />,
+    element: <RequireAuth />,
     children: [
       { index: true, element: <InicioDashboard /> },
       { path: 'vendas', element: <VendasPage /> },

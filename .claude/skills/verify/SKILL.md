@@ -34,7 +34,8 @@ verificadas. No front de dev, só olhe; não grave dados.
 
 Abra no navegador as telas afetadas (rotas em `frontend/src/routes.tsx`): dados na
 tela, sem erro no console nem nas chamadas à API, e recarregar a rota não dá 404. O
-fundo do mapa vem da internet.
+fundo do mapa vem da internet. Na stack da porta 8088, entre com `admin` /
+`madeireira`; no front de dev, peça ao usuário para entrar.
 
 ## 4. Tente quebrar o que mudou
 

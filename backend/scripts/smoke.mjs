@@ -1,7 +1,7 @@
 // Teste de integração via HTTP (API + banco rodando): node scripts/smoke.mjs
 // Usa um tipo/produto próprio ("ZZ Teste") para não mexer nos dados reais.
 // Como a API não tem DELETE, as vendas/compras de teste ficam no histórico.
-import { API, get, post, patch, call, must, isoDay } from './lib.mjs';
+import { API, USUARIO, get, post, patch, call, must, isoDay } from './lib.mjs';
 
 let falhas = 0;
 let total = 0;
@@ -35,8 +35,27 @@ await rejeita('venda com quantidade 0 é recusada', post('/vendas', { itens: [{ 
 await rejeita('GET de id inexistente dá 404', get('/produtos/00000000-0000-4000-8000-000000000000'), 404);
 await rejeita('tipo duplicado é recusado', post('/tipos-madeira', { nome: 'ZZ Teste' }), 409);
 
+console.log('Login');
+const semSessao = (path, init) => fetch(API + path, init);
+check('sem token é recusado', (await semSessao('/clientes')).status === 401);
+check('token inválido é recusado', (await semSessao('/clientes', { headers: { Authorization: 'Bearer invalido' } })).status === 401);
+check('senha errada é recusada', (await semSessao('/auth/login', {
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify({ usuario: USUARIO, senha: 'senha errada' }),
+})).status === 401);
+check('health é público', (await semSessao('/health')).ok);
+// O que uma página de outra origem consegue enviar sem passar pelo CORS.
+const formulario = await semSessao('/clientes', {
+  method: 'POST',
+  headers: { Origin: 'http://malicioso.example' },
+  body: new URLSearchParams({ nome: 'ZZ Teste Formulário' }),
+});
+check('formulário de outra origem é recusado', [401, 415].includes(formulario.status), `(recebido ${formulario.status})`);
+check('formulário de outra origem não gravou', (await must(get('/clientes?search=ZZ Teste Formul'), 'clientes')).length === 0);
+
 console.log('CORS');
-const outraOrigem = await fetch(`${API}/produtos`, { headers: { Origin: 'http://malicioso.example' } });
+const outraOrigem = await fetch(`${API}/health`, { headers: { Origin: 'http://malicioso.example' } });
 check('outra origem não é liberada', outraOrigem.ok && !outraOrigem.headers.has('access-control-allow-origin'),
   `(recebido ${outraOrigem.status}: ${outraOrigem.headers.get('access-control-allow-origin')})`);
 
