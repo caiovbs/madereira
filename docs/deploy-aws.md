@@ -24,7 +24,7 @@ A conta é do modelo novo (a partir de 15/07/2025): em vez de horas grátis, há
 | Ligada direto | US$ 12 por mês |
 | Destruída | zero |
 
-Por hora: `t3.micro` US$ 0,0104, IPv4 público US$ 0,005 e disco de 10 GB cerca de US$ 0,001. Confirmar os preços de `us-east-2` antes do primeiro `apply`.
+Por hora: `t3.micro` US$ 0,0104, IPv4 público US$ 0,005 e disco de 10 GB cerca de US$ 0,001. Preços oficiais de `us-east-2`, conferidos em 30/12/2026 nas páginas da AWS de [EC2](https://aws.amazon.com/ec2/pricing/on-demand/), [EBS](https://aws.amazon.com/ebs/pricing/) (US$ 0,08 por GB/mês) e [VPC](https://aws.amazon.com/vpc/pricing/).
 
 ## Desenho
 
