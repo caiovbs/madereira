@@ -28,7 +28,7 @@ A API também faz chamadas de saída: ver [Dados que saem](#dados-que-saem).
 |---|---|---|---|
 | 1 | Alguém com acesso à rede lê ou altera qualquer dado | Login único: toda rota exige token, exceto `POST /auth/login` e `GET /health` (e o Swagger em desenvolvimento). Um teste percorre todas as rotas dos módulos para garantir isso. O login público do `.env.example` é recusado em produção e, em desenvolvimento, a API só escuta nesta máquina | Mitigado |
 | 2 | Uma página maliciosa aberta no navegador chama a API local | O token vai no cabeçalho `Authorization`, que outra origem não consegue ler nem enviar: o navegador barra no preflight. O CORS só libera as origens de `CORS_ORIGINS` (padrão `http://localhost:5173`; nenhuma na stack de produção), e a API recusa corpo que não seja JSON | Mitigado |
-| 3 | Interceptação do tráfego | HTTP puro. O plano de deploy limita as portas 22 e 80 ao IP do usuário, o que reduz quem acessa, mas não cifra: a senha e o token passam legíveis | Aceito por enquanto (decisão 3) |
+| 3 | Interceptação do tráfego | HTTP puro. O Terraform abre só a porta 80 e só para o IP do usuário, o que reduz quem acessa, mas não cifra: a senha e o token passam legíveis | Aceito por enquanto (decisão 3) |
 | 4 | Erro interno revela detalhes | Em erro 500, `AllExceptionsFilter` devolve só uma mensagem genérica; o detalhe fica no log | Mitigado |
 | 5 | Banco de dev acessado pela rede local | `docker-compose.yml` publica a 5432 só em `127.0.0.1`. Containers criados antes disso precisam ser recriados | Mitigado |
 | 6 | Excesso de requisições: tentativa de senha em massa ou abuso dos serviços gratuitos de mapas | Login limitado a 5 tentativas por minuto e Rota do dia a 30, com contagem em memória, que zera ao reiniciar a API. É por IP em desenvolvimento e um limite só para todos em produção (ver [Login](#login)). As outras rotas não têm limite, mas exigem login | Mitigado em parte |
@@ -41,6 +41,7 @@ A API também faz chamadas de saída: ver [Dados que saem](#dados-que-saem).
 | 13 | Segredo publicado no repositório, que é público | `.env` no `.gitignore` e no `.dockerignore` do backend; o Compose de produção não sobe sem `DB_PASSWORD` e as variáveis do login. O login do `backend/.env.example` é público e a API o recusa em produção. Sem varredura de segredos no CI | Mitigado em parte |
 | 14 | Dado pessoal no log | Em erro inesperado, a mensagem original vai para o log da API, e a do Prisma pode incluir os valores da consulta. Senha e token não são registrados | Aceito com dados fictícios |
 | 15 | Imagem publicada adulterada ou com segredo | O CI publica no GHCR só a partir do `main` e com os testes verdes; só o job `Publish` pode escrever pacotes, com o token temporário do GitHub, e ele não executa código do repositório. As ações que buildam e transportam as imagens estão presas a um commit. O CI falha se houver `.env` numa imagem. Sem assinatura nem varredura de vulnerabilidades das imagens | Mitigado em parte |
+| 16 | Acesso indevido à VM ou às credenciais dela | Sem SSH: terminal só pelo SSM, com a conta da AWS. IMDSv2 com limite 1, então os containers não alcançam as credenciais. A senha do banco e o `JWT_SECRET` são sorteados na VM; o `user_data` e o estado do Terraform levam só o hash da senha do login. Ainda não aplicado | Planejado |
 
 ## Login
 

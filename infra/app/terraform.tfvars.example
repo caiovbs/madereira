@@ -1,0 +1,9 @@
+# Copie para terraform.tfvars (não versionado). As duas linhas do login saem de:
+#   node backend/scripts/gerar-login.mjs meu-usuario
+# (a terceira, JWT_SECRET, não é usada: a VM sorteia o seu)
+auth_user          = "meu-usuario"
+auth_password_hash = "scrypt:..."
+
+# Opcionais:
+# imagem_tag   = "sha-<commit>"
+# horas_ligada = 4

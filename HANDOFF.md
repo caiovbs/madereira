@@ -35,9 +35,10 @@ App web de gestão de madeireira: estoque, vendas e orçamentos, compras, pátio
 
 ### CI (GitHub Actions, PR #8)
 
-- `.github/workflows/ci.yml`: roda em todo PR e em push no `main`, com quatro jobs (o último só no `main`).
+- `.github/workflows/ci.yml`: roda em todo PR e em push no `main`, com cinco jobs (o último só no `main`).
   - **Backend** (Node 24 + Postgres 16 como service): `npm ci`, `prisma generate`, `lint:check`, `typecheck`, jest, build, `prisma migrate deploy`, `prisma migrate diff --exit-code` (falha se o schema tiver mudança sem migration) e, num único passo, sobe o mock-geo e a API, roda `seed.mjs` e `smoke.mjs` (112 verificações).
   - **Frontend:** `npm ci`, oxlint e `npm run build`.
+  - **Terraform:** `fmt`, `validate` e `terraform test` com a AWS simulada, sem credencial.
   - **Docker:** builda as imagens de produção (com cache), sobe a stack com o `full.sh` da skill `verify` e roda o smoke test nela.
   - **Publish:** só no `main` e com os outros verdes; envia as imagens testadas ao GHCR. Ver `docs/deploy-aws.md`.
 - **Sem serviços externos no CI:** `backend/scripts/mock-geo.mjs` imita Nominatim, Photon e OSRM na porta 3999 (respostas determinísticas). A API aponta para ele via `NOMINATIM_URL`, `PHOTON_URL` e `OSRM_URL`; sem essas variáveis, usa os serviços públicos.
@@ -48,7 +49,7 @@ App web de gestão de madeireira: estoque, vendas e orçamentos, compras, pátio
 
 ## Ambiente local do usuário (Windows 11)
 
-- Shell padrão: PowerShell 5.1 (sem `&&`). Node e Docker instalados; Terraform **não**.
+- Shell padrão: PowerShell 5.1 (sem `&&`). Node, Docker e Terraform instalados.
 - Instalados na sessão de 24/11/2026:
   - **uv** 0.13.9 (`~/.local/bin`);
   - **AWS CLI** 2.42.3;
@@ -111,22 +112,12 @@ Foi extraído do frontend e publicado como artifact no claude.ai: **https://clau
 
 ### Plano de deploy (detalhes em `docs/deploy-aws.md`)
 
-**Os containers estão prontos e testados localmente; o Terraform e o deploy, não.**
+**O Terraform está escrito em `infra/` e testado sem AWS; nada foi criado na conta ainda.**
 
-- **Instância:** uma `t3.micro` com Ubuntu 24.04 e 20 GB de gp3, em **`us-east-2`**, criada via **Terraform** com state local.
-- **`user_data`:** cria 2 GB de swap (1 GB de RAM não aguenta o `npm ci`) e instala o Docker.
-- **Security group:** libera as portas 22 e 80 **só para o IP do usuário**. Fica sem domínio e sem HTTPS, aceito enquanto os dados forem fictícios (`docs/SECURITY.md`).
-- **Alerta:** `aws_budgets_budget` de US$ 1/mês.
-- **Na VM, via Docker Compose (`deploy/docker-compose.prod.yml`):**
-  - Postgres sem porta exposta;
-  - API buildada pelo `backend/Dockerfile` (node:24.24.0-alpine com openssl); as migrations rodam antes, no serviço `migrate`;
-  - `web`: Nginx servindo o build do front (feito com `VITE_API_URL=/api`) e fazendo proxy de `/api/*` → `api:3000`.
-- **Fluxo:** `terraform apply -var meu_ip=$(curl -s ifconfig.me)/32 -var email=...`, depois SSH, `git clone`, criar `.env` com `DB_PASSWORD` e o login e as imagens do GHCR e rodar `docker compose ... pull` e `up -d --no-build`. **Rodar `terraform destroy` ao terminar de estudar.**
-- **A fazer:**
-  - instalar o Terraform (ainda não está na máquina);
-  - conferir se o provider AWS do Terraform aceita as credenciais do `aws login` com o profile `madereira`;
-  - criar de fato `infra/`;
-  - opcional: deploy automático na VM pelo GitHub Actions (as imagens já são publicadas no GHCR).
+- **`infra/app`:** rede, firewall (só a porta 80, só para o IP do usuário), SSM no lugar do SSH e uma `t3.micro` com 10 GB, em `us-east-2`. A VM se monta sozinha com as imagens do GHCR e se apaga depois de 4 h.
+- **`infra/alerta`:** alerta de gasto, separado para sobreviver ao `destroy`.
+- **Estado local**, fora do git. O Terraform 1.17.3 foi instalado pelo `winget`.
+- **Falta:** `plan`, primeiro `apply` e `destroy`, cada um só com um sim do usuário.
 
 ## Backlog sugerido (ainda não iniciado)
 
