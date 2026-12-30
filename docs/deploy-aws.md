@@ -119,7 +119,7 @@ output "url" { value = "http://${aws_instance.app.public_ip}" }
 
 ## Containers
 
-Implementados e testados localmente (build, migrations, seed e smoke test passando pelo proxy do Nginx). O job `Docker` do CI builda as duas imagens em todo PR.
+Implementados e testados localmente (build, migrations, seed e smoke test passando pelo proxy do Nginx). Ver também [Imagens publicadas](#imagens-publicadas).
 
 | Arquivo | O que faz |
 |---|---|
@@ -143,6 +143,16 @@ Medido localmente com a stack rodando: cerca de 140 MB de RAM no total (db ~60, 
 
 A imagem `migrate` tem 443 MB, mas reaproveita a camada base `node:24.24.0-alpine` da API. Agora o maior pedaço da API é a própria base (~182 MB descompactados). O porquê de cada passo, o que não funcionou e como medir estão em [Otimização das imagens Docker](otimizacao-imagens-docker.md).
 
+## Imagens publicadas
+
+O [CI](../.github/workflows/ci.yml) builda as três imagens em todo PR, sobe a stack com elas e roda o smoke test. No `main`, com todos os jobs verdes, o job `Publish` envia **as mesmas imagens testadas** ao GHCR: `ghcr.io/caiovbs/madereira-api`, `-migrate` e `-web`.
+
+- **Tags:** `sha-<commit>` identifica a versão; `latest` aponta para a última publicada.
+- **Voltar atrás:** ponha a tag `sha-` anterior nas três variáveis do `deploy/.env` e repita `pull` e `up`. As migrations não voltam: confira se a versão antiga funciona com o banco atual.
+- **Públicas:** pacotes novos podem nascer privados. É preciso torná-los públicos uma vez, na página de cada um no GitHub, para a VM baixar sem senha. Não dá para voltar a privado.
+- **Por que não o ECR:** o privado cobra por GB guardado, o que sairia dos créditos. O GHCR é gratuito para imagens públicas.
+- **Só x86 (`amd64`)**, como a `t3.micro`. Uma instância ARM exigiria buildar também para ela.
+
 ## Uso
 
 ```bash
@@ -155,8 +165,9 @@ git clone https://github.com/caiovbs/madereira && cd madereira/deploy
 cp .env.example .env && sed -i "s/^DB_PASSWORD=.*/DB_PASSWORD=$(openssl rand -hex 16)/" .env
 # gera as três linhas do login (pede a senha); cole-as no .env, no lugar das vazias
 docker run --rm -it -v "$PWD/../backend/scripts:/s:ro" node:24.24.0-alpine node /s/gerar-login.mjs meu-usuario
-nano .env
-docker compose -f docker-compose.prod.yml up -d --build   # 1ª vez demora (swap)
+nano .env   # descomente também API_IMAGE, MIGRATE_IMAGE e WEB_IMAGE
+docker compose -f docker-compose.prod.yml pull
+docker compose -f docker-compose.prod.yml up -d --no-build
 
 # Terminou de estudar:
 terraform destroy
@@ -173,7 +184,7 @@ terraform destroy
 ## Próximos passos
 
 1. Criar de fato `infra/` (Terraform). Os Dockerfiles e o `deploy/` já existem.
-2. Opcional: GitHub Actions buildando as imagens (evita build na `t3.micro`) e fazendo o deploy por SSH.
+2. Opcional: deploy automático na VM pelo GitHub Actions. As imagens já são publicadas.
 
 ## Fontes
 

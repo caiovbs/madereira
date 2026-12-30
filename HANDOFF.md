@@ -35,14 +35,15 @@ App web de gestão de madeireira: estoque, vendas e orçamentos, compras, pátio
 
 ### CI (GitHub Actions, PR #8)
 
-- `.github/workflows/ci.yml`: roda em todo PR e em push no `main`, com três jobs.
+- `.github/workflows/ci.yml`: roda em todo PR e em push no `main`, com quatro jobs (o último só no `main`).
   - **Backend** (Node 24 + Postgres 16 como service): `npm ci`, `prisma generate`, `lint:check`, `typecheck`, jest, build, `prisma migrate deploy`, `prisma migrate diff --exit-code` (falha se o schema tiver mudança sem migration) e, num único passo, sobe o mock-geo e a API, roda `seed.mjs` e `smoke.mjs` (112 verificações).
   - **Frontend:** `npm ci`, oxlint e `npm run build`.
-  - **Docker:** builda as imagens de produção, sem executá-las. Quem as executa é a skill `verify`, localmente.
+  - **Docker:** builda as imagens de produção (com cache), sobe a stack com o `full.sh` da skill `verify` e roda o smoke test nela.
+  - **Publish:** só no `main` e com os outros verdes; envia as imagens testadas ao GHCR. Ver `docs/deploy-aws.md`.
 - **Sem serviços externos no CI:** `backend/scripts/mock-geo.mjs` imita Nominatim, Photon e OSRM na porta 3999 (respostas determinísticas). A API aponta para ele via `NOMINATIM_URL`, `PHOTON_URL` e `OSRM_URL`; sem essas variáveis, usa os serviços públicos.
 - O smoke test cria os próprios dados de teste ("ZZ Teste", "ZZ Teste Rota 1–3") e passa num banco vazio.
 - O `.prettierrc` do backend foi alinhado ao código (`semi: true`, `trailingComma: all`). Scripts novos no backend: `lint:check`, `format:check` e `typecheck`.
-- **Ainda não há CD:** publicar as imagens e fazer o deploy entram junto com o Terraform.
+- **Ainda não há deploy automático:** as imagens são publicadas, mas o deploy entra junto com o Terraform.
 - Para testar o fluxo do CI localmente sem mexer no banco do usuário: Postgres descartável em outra porta (ex.: `docker run --rm -p 55432:5432 postgres:16-alpine`) e API em outra porta (`PORT=3100`, `API_URL=http://localhost:3100` para os scripts).
 
 ## Ambiente local do usuário (Windows 11)
@@ -120,12 +121,12 @@ Foi extraído do frontend e publicado como artifact no claude.ai: **https://clau
   - Postgres sem porta exposta;
   - API buildada pelo `backend/Dockerfile` (node:24.24.0-alpine com openssl); as migrations rodam antes, no serviço `migrate`;
   - `web`: Nginx servindo o build do front (feito com `VITE_API_URL=/api`) e fazendo proxy de `/api/*` → `api:3000`.
-- **Fluxo:** `terraform apply -var meu_ip=$(curl -s ifconfig.me)/32 -var email=...`, depois SSH, `git clone`, criar `.env` com `DB_PASSWORD` e o login e rodar `docker compose ... up -d --build`. **Rodar `terraform destroy` ao terminar de estudar.**
+- **Fluxo:** `terraform apply -var meu_ip=$(curl -s ifconfig.me)/32 -var email=...`, depois SSH, `git clone`, criar `.env` com `DB_PASSWORD` e o login e as imagens do GHCR e rodar `docker compose ... pull` e `up -d --no-build`. **Rodar `terraform destroy` ao terminar de estudar.**
 - **A fazer:**
   - instalar o Terraform (ainda não está na máquina);
   - conferir se o provider AWS do Terraform aceita as credenciais do `aws login` com o profile `madereira`;
   - criar de fato `infra/`;
-  - CD: estender o GitHub Actions para buildar as imagens fora da `t3.micro` (ex.: publicar no GHCR, grátis para repo público).
+  - opcional: deploy automático na VM pelo GitHub Actions (as imagens já são publicadas no GHCR).
 
 ## Backlog sugerido (ainda não iniciado)
 
