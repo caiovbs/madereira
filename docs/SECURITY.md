@@ -41,7 +41,7 @@ A API também faz chamadas de saída: ver [Dados que saem](#dados-que-saem).
 | 13 | Segredo publicado no repositório, que é público | `.env` no `.gitignore` e no `.dockerignore` do backend; o Compose de produção não sobe sem `DB_PASSWORD` e as variáveis do login. O login do `backend/.env.example` é público e a API o recusa em produção. Sem varredura de segredos no CI | Mitigado em parte |
 | 14 | Dado pessoal no log | Em erro inesperado, a mensagem original vai para o log da API, e a do Prisma pode incluir os valores da consulta. Senha e token não são registrados | Aceito com dados fictícios |
 | 15 | Imagem publicada adulterada ou com segredo | O CI publica no GHCR só a partir do `main` e com os testes verdes; só o job `Publish` pode escrever pacotes, com o token temporário do GitHub, e ele não executa código do repositório. As ações que buildam e transportam as imagens estão presas a um commit. O CI falha se houver `.env` numa imagem. Sem assinatura nem varredura de vulnerabilidades das imagens | Mitigado em parte |
-| 16 | Acesso indevido à VM ou às credenciais dela | Sem SSH: terminal só pelo SSM, com a conta da AWS. IMDSv2 com limite 1, então os containers não alcançam as credenciais. A senha do banco e o `JWT_SECRET` são sorteados na VM; o `user_data` e o estado do Terraform levam só o hash da senha do login. Ainda não aplicado | Planejado |
+| 16 | Acesso indevido à VM ou às credenciais dela | Sem SSH: terminal só pelo SSM, com a conta da AWS. IMDSv2 com limite 1, então os containers não alcançam as credenciais. A senha do banco e o `JWT_SECRET` são sorteados na VM; o `user_data` e o estado do Terraform levam só o hash da senha do login. Testado na AWS em 30/12/2026 | Mitigado |
 
 ## Login
 
